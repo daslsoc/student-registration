@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -19,7 +21,7 @@ use Illuminate\Support\Facades\Log;
  */
 class Child extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'children';
 
@@ -66,6 +68,25 @@ class Child extends Model
     public function parent()
     {
         return $this->belongsTo(ParentModel::class, 'parent_id');
+    }
+
+    /**
+     * The school years this child was enrolled and paid for. Never reset.
+     *
+     * @return HasMany
+     */
+    public function enrolments()
+    {
+        return $this->hasMany(Enrolment::class);
+    }
+
+    /**
+     * Years attended = number of enrolment rows, estimated years included.
+     * Lists that load `enrolments_count` (withCount) avoid a query per child.
+     */
+    public function yearsAttended(): int
+    {
+        return $this->enrolments_count ?? $this->enrolments()->count();
     }
 
     public function age()

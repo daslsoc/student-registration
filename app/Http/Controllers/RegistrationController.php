@@ -11,6 +11,7 @@ use App\Models\ParentModel;
 use App\Models\Payment;
 use App\Models\StudentNumberTracker;
 use App\Services\ClassAllocator;
+use App\Services\EnrolmentRecorder;
 use App\Support\SchoolYear;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
@@ -229,6 +230,10 @@ class RegistrationController extends Controller
             }
         }
 
+        // 4c) Record the enrolment for the school year, after allocation so the
+        // row carries the classes the children were given.
+        app(EnrolmentRecorder::class)->recordPaid($parent);
+
         // 5) Clear the token so it’s single-use
         $parent->update(['payment_token' => null]);
 
@@ -376,7 +381,8 @@ class RegistrationController extends Controller
             }
         }
 
-        // Delete removed children
+        // Delete removed children. This is a soft delete (Child uses SoftDeletes),
+        // so the child's enrolment history survives.
         foreach ($existingChildren as $child) {
             if (! in_array($child->id, $updatedChildIds)) {
                 $child->delete();
