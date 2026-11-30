@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ParentModel;
+use App\Support\SchoolYear;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,6 +24,8 @@ use Illuminate\Http\Request;
  * household, registered or not — so a departure also advances the consumer's
  * clock. Pass it back as `?since=` to fetch only what changed since; with no
  * `since`, it returns every household and the full removed set.
+ *
+ * `school_year` is the year the registrations refer to (see App\Support\SchoolYear).
  *
  * ONLY the fields tea-roster needs to contact a parent are exposed: names,
  * email and phone per guardian. No children, no dates of birth, no emergency
@@ -70,6 +73,7 @@ class ParentsController extends Controller
 
         return response()->json([
             'last_changed_at' => $lastChangedAt ? (string) $lastChangedAt : null,
+            'school_year' => SchoolYear::current(),
             'count' => $count,
             'parents' => $parents,
             'removed' => $removed,

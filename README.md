@@ -102,14 +102,14 @@ allocations.
 - **The confirmation email** tells parents the allocated class.
 - **The API** (token-gated via `INTEGRATION_API_TOKEN`):
   `GET /api/integration/changes?since=<ts>` returns
-  `{ last_changed_at, count, students:[…], removed:[…] }`. `students` are the
+  `{ last_changed_at, school_year, count, students:[…], removed:[…] }`. `students` are the
   paid children and their allocated classes (the consumer **upserts** these);
   `removed` are student numbers no longer in the paid roster (the consumer
   **deletes** these — e.g. after a payment is reverted, or a family who didn't
   renew). Both are filtered to changes since `?since=` so the attendance app
   only pulls deltas. No parent/contact/DOB data is exposed.
 - **"Paid" means paid for the _current_ year.** Families pay annually and the
-  annual reset (see [docs/operations.md](docs/operations.md)) flips
+  year roll-over (`school:start-year`, see [docs/operations.md](docs/operations.md)) flips
   `parents.registration_status` back to `pending` while **keeping** payment
   history — so "has any payment with a `paid_date`" would treat last year's
   families as paid forever. Everything that asks "has this family paid?" goes
@@ -149,8 +149,8 @@ make dusk-down
 
 - [docs/deployment.md](docs/deployment.md) — production deploy checklist for
   the shared server (no Docker; files-on-top).
-- [docs/operations.md](docs/operations.md) — admin SQL/PHP snippets, annual
-  reset, reports, admin-user creation.
+- [docs/operations.md](docs/operations.md) — admin SQL/PHP snippets, the
+  year-end roll-over and backups, reports, admin-user creation.
 - [docs/security.md](docs/security.md) — security review, fixes, and
   recommended follow-ups.
 
