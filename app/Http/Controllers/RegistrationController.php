@@ -11,6 +11,7 @@ use App\Models\ParentModel;
 use App\Models\Payment;
 use App\Models\StudentNumberTracker;
 use App\Services\ClassAllocator;
+use App\Support\SchoolYear;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -102,7 +103,7 @@ class RegistrationController extends Controller
 
         foreach ($validated['children'] as $childData) {
             $childData['student_number'] = $this->assignStudentNumber();
-            $childData['year_of_first_registration'] = now()->year;
+            $childData['year_of_first_registration'] = SchoolYear::current();
             $child = new Child($childData);
             $parent->children()->save($child);
 
@@ -307,7 +308,7 @@ class RegistrationController extends Controller
                 ->where('token_expires_at', '>', now())
                 ->firstOrFail();
         } catch (ModelNotFoundException $e) {
-            return redirect('registration.retrieve')->withErrors(['msg' => 'That link has expired. Make sure you have clicked on the latest email or else enter your email and try again.']);
+            return redirect()->route('registration.retrieve')->withErrors(['msg' => 'That link has expired. Make sure you have clicked on the latest email or else enter your email and try again.']);
         }
 
         return view('registration.update', ['parent' => $parent]);
@@ -326,7 +327,7 @@ class RegistrationController extends Controller
                 ->where('token_expires_at', '>', now())
                 ->firstOrFail();
         } catch (ModelNotFoundException $e) {
-            return redirect('registration.retrieve')->withErrors(['msg' => 'That link has expired. Make sure you have clicked on the latest email or else enter your email and try again.']);
+            return redirect()->route('registration.retrieve')->withErrors(['msg' => 'That link has expired. Make sure you have clicked on the latest email or else enter your email and try again.']);
         }
 
         $validated = $request->validated();
@@ -367,7 +368,7 @@ class RegistrationController extends Controller
                 Log::info('Child updated', ['id' => $child->id]);
             } else {
                 $childData['student_number'] = $this->assignStudentNumber();
-                $childData['year_of_first_registration'] = now()->year;
+                $childData['year_of_first_registration'] = SchoolYear::current();
                 $child = new Child($childData);
                 $parent->children()->save($child);
 
@@ -413,7 +414,7 @@ class RegistrationController extends Controller
     {
         $request->validate([
             'csv_file' => 'required|file|mimes:csv,txt|max:5120',
-            'default_registration_year' => 'required|integer|min:1900|max:'.now()->year,
+            'default_registration_year' => 'required|integer|min:1900|max:'.SchoolYear::current(),
         ]);
 
         $path = $request->file('csv_file')->getRealPath();

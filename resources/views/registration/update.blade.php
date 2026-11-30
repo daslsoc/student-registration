@@ -247,7 +247,7 @@
                      visibility only; allocations are managed by the school.
                      mt-4 keeps it clear of the absolutely-positioned X button. -->
                 <div class="alert alert-info py-2 mt-4 allocated-info">
-                    <strong>Allocated class for {{ date('Y') }}</strong>
+                    <strong>Allocated class for {{ \App\Support\SchoolYear::current() }}</strong>
                     (set by the school — shown for your information):<br>
                     Buddhism: {{ $child->allocated_dhamma_class ?? 'To be advised' }}
                     &middot;
@@ -351,7 +351,7 @@
                 </div>
 
                 <div class="mb-3 row">
-                    <label for="child_{{ $index }}_day_school_year" class="col-sm-3 col-form-label">Current School Grade in {{ date('Y') }}</label>
+                    <label for="child_{{ $index }}_day_school_year" class="col-sm-3 col-form-label">Current School Grade in {{ \App\Support\SchoolYear::current() }}</label>
                     <div class="col-sm-2">
                         <select id="child_{{ $index }}_day_school_year" class="form-select @error('children.0.day_school_year') is-invalid @enderror"
                             name="children[{{ $index }}][day_school_year]"

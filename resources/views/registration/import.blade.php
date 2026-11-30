@@ -47,8 +47,8 @@
                    name="default_registration_year"
                    id="default_registration_year"
                    min="1900"
-                   max="{{ date('Y') }}"
-                   value="{{ date('Y') }}"
+                   max="{{ \App\Support\SchoolYear::current() }}"
+                   value="{{ \App\Support\SchoolYear::current() }}"
                    required>
             @error('default_registration_year')
               <small class="text-danger">{{ $message }}</small>

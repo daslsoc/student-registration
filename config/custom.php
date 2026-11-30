@@ -6,6 +6,8 @@ return [
         'email' => env('SCHOOL_EMAIL'),
         'orientation_day' => env('ORIENTATION_DAY'),
         'minimum_child_age' => env('MINIMUM_CHILD_AGE'),
+        // Fallback school year when none is stored by school:start-year. See App\Support\SchoolYear.
+        'year' => env('SCHOOL_YEAR'),
     ],
     'pricing' => [
         'single_child' => env('SINGLE_CHILD_COST'),
@@ -25,4 +27,6 @@ return [
     'tracking' => [
         'google_analytics_id' => env('GOOGLE_ANALYTICS_ID'),
     ],
+    // mysqldump binary used by school:start-year for the pre-roll-over SQL backup.
+    'mysqldump_path' => env('MYSQLDUMP_PATH', 'mysqldump'),
 ];

@@ -18,7 +18,7 @@
 <p>Dear {{ $parent->parent1_first_name }} {{ $parent->parent1_last_name }},</p>
 
 <!-- Confirmation Message -->
-<p>Thank you for completing your school registration. We have received your payment, and your child(ren) are now registered for the {{ date('Y') }} session.</p>
+<p>Thank you for completing your school registration. We have received your payment, and your child(ren) are now registered for the {{ \App\Support\SchoolYear::current() }} session.</p>
 
 <!-- Parent Details -->
 <h3>Parent Details</h3>
@@ -55,7 +55,7 @@
     <strong>Date of Birth:</strong> {{ $child->date_of_birth }}<br>
     <strong>Residency Status:</strong> {{ $child->residency_status }}<br>
     <strong>Day School:</strong> {{ $child->day_school_name }} (Year: {{ $child->day_school_year }})<br>
-    <strong>Allocated Class for {{ date('Y') }}:</strong>
+    <strong>Allocated Class for {{ \App\Support\SchoolYear::current() }}:</strong>
         {{ $child->allocated_dhamma_class ?? 'to be advised' }}@if($child->allocated_sinhala_class && $child->allocated_sinhala_class !== $child->allocated_dhamma_class) (Sinhala: {{ $child->allocated_sinhala_class }})@endif<br>
     <strong>Allergies:</strong> {{ $child->allergies ?? 'N/A' }}<br>
     <strong>Special Needs:</strong> {{ $child->special_needs ?? 'N/A' }}<br>

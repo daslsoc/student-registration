@@ -18,7 +18,7 @@
 
 <p>
     The class allocation for <strong>{{ $child->first_name }} {{ $child->last_name }}</strong>
-    (student number {{ $child->student_number }}) has been updated for the {{ date('Y') }} session:
+    (student number {{ $child->student_number }}) has been updated for the {{ \App\Support\SchoolYear::current() }} session:
 </p>
 
 <ul>
