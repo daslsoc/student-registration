@@ -22,17 +22,21 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('children', function (Blueprint $table) {
-            $table->unsignedTinyInteger('age_at_april')->nullable()->after('gender');
-            $table->unsignedSmallInteger('age_reference_year')->nullable()->after('age_at_april');
-        });
+        // MySQL can't roll DDL back, so a run that failed half-way leaves the
+        // new columns behind: add them only if missing, so a re-run works.
+        if (! Schema::hasColumn('children', 'age_at_april')) {
+            Schema::table('children', function (Blueprint $table) {
+                $table->unsignedTinyInteger('age_at_april')->nullable()->after('gender');
+                $table->unsignedSmallInteger('age_reference_year')->nullable()->after('age_at_april');
+            });
+        }
 
         $year = SchoolYear::current();
 
         DB::table('children')->whereNotNull('date_of_birth')->orderBy('id')
             ->each(function ($child) use ($year) {
                 DB::table('children')->where('id', $child->id)->update([
-                    'age_at_april' => ChildAge::onApril30(Carbon::parse($child->date_of_birth), $year),
+                    'age_at_april' => self::plausibleAge($child->date_of_birth, $year),
                     'age_reference_year' => $year,
                     // Leave updated_at alone: the feeds must not see every child as changed.
                 ]);
@@ -53,5 +57,25 @@ return new class extends Migration
         Schema::table('children', function (Blueprint $table) {
             $table->dropColumn(['age_at_april', 'age_reference_year']);
         });
+    }
+
+    /**
+     * The age on 30 April, or null when the date of birth on file is a
+     * placeholder (0000-00-00, a future date) or gives an age no student has:
+     * an admin fills those in, rather than the migration storing nonsense.
+     */
+    private static function plausibleAge(mixed $dateOfBirth, int $year): ?int
+    {
+        if (! is_string($dateOfBirth) || str_starts_with($dateOfBirth, '0000')) {
+            return null;
+        }
+
+        try {
+            $age = ChildAge::onApril30(Carbon::parse($dateOfBirth), $year);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $age >= 0 && $age <= 25 ? $age : null;
     }
 };

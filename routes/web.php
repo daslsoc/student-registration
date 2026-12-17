@@ -7,6 +7,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\EnrolmentWizardController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RegistrationController;
@@ -38,6 +39,14 @@ Route::post('/registration/retrieve', [RegistrationController::class, 'sendUpdat
     ->name('registration.retrieve.send');
 Route::get('/registration/update/{token}', [RegistrationController::class, 'showUpdateForm'])->name('registration.update');
 Route::post('/registration/update/{token}', [RegistrationController::class, 'handleUpdate'])->name('registration.update.submit');
+
+// Enrolling: step 2 (tea-roster availability) and step 3 (review and pay).
+Route::get('/registration/update/{token}/tea-roster', [EnrolmentWizardController::class, 'showTeaRoster'])->name('enrol.tea_roster');
+Route::post('/registration/update/{token}/tea-roster', [EnrolmentWizardController::class, 'saveTeaRoster'])->name('enrol.tea_roster.save');
+Route::get('/registration/update/{token}/review', [EnrolmentWizardController::class, 'showReview'])->name('enrol.review');
+Route::post('/registration/update/{token}/pay', [EnrolmentWizardController::class, 'pay'])
+    ->middleware('throttle:10,1')
+    ->name('enrol.pay');
 
 // Admin. Every route also carries EnsureUserIsActive so a deactivated account
 // is thrown out on its next request rather than at its next login, and an atom

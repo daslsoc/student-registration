@@ -85,17 +85,16 @@ class RegistrationController extends Controller
             $childData['student_number'] = $this->assignStudentNumber();
             $childData['year_of_first_registration'] = SchoolYear::current();
             $childData['age_reference_year'] = SchoolYear::current();
+            $childData['grade_confirmed_year'] = SchoolYear::current();
             $child = new Child($childData);
             $parent->children()->save($child);
 
             Log::info("Child created for parent_id={$parent->id}", ['id' => $child->id, 'student_number' => $child->student_number]);
         }
 
-        $price = app(RegistrationFee::class)->dueFor($parent);
-
-        $stripeSession = $this->createStripeSession($parent, $price);
-
-        return redirect($stripeSession->url);
+        // On to step 2 (tea-roster availability), then review and pay. The
+        // steps run on the family's update link, so give them one now.
+        return redirect()->route('enrol.tea_roster', $parent->issueUpdateToken());
     }
 
     /**
@@ -303,8 +302,9 @@ class RegistrationController extends Controller
                 // so a parent can't change it once the child is on file.
                 unset($childData['year_of_first_registration']);
 
-                // The age entered is the age on 30 April of this school year.
+                // The age and grade entered are for this school year.
                 $childData['age_reference_year'] = SchoolYear::current();
+                $childData['grade_confirmed_year'] = SchoolYear::current();
 
                 $child->update($childData);
                 Log::info('Child updated', ['id' => $child->id]);
@@ -312,6 +312,7 @@ class RegistrationController extends Controller
                 $childData['student_number'] = $this->assignStudentNumber();
                 $childData['year_of_first_registration'] = SchoolYear::current();
                 $childData['age_reference_year'] = SchoolYear::current();
+                $childData['grade_confirmed_year'] = SchoolYear::current();
                 $child = new Child($childData);
                 $parent->children()->save($child);
 
@@ -331,8 +332,8 @@ class RegistrationController extends Controller
     }
 
     /**
-     * After an update: a family that hasn't paid this year goes to Checkout
-     * for the full fee. A paid family that added children owes the difference
+     * After an update: a family that hasn't paid this year goes on to the
+     * tea-roster step, then review, then Checkout for the full fee. A paid family that added children owes the difference
      * between the fee for the larger family and what it already paid this
      * year: when that is $0 (already on the family rate, or waived) the new
      * children are enrolled straight away, otherwise the family pays the
@@ -343,8 +344,9 @@ class RegistrationController extends Controller
         $recorder = app(EnrolmentRecorder::class);
         $due = app(RegistrationFee::class)->dueFor($parent);
 
+        // Not enrolled this year yet: on to step 2 (tea-roster), then review and pay.
         if ($parent->registration_status !== ParentModel::STATUS_COMPLETED) {
-            return redirect($this->createStripeSession($parent, $due)->url);
+            return redirect()->route('enrol.tea_roster', $parent->update_token);
         }
 
         if ($recorder->unenrolledChildren($parent)->isEmpty()) {

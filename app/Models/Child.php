@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\GradeLevels;
 use App\Support\SchoolYear;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -35,6 +36,7 @@ class Child extends Model
         'residency_status',
         'day_school_name',
         'day_school_year',
+        'grade_confirmed_year',
         'allergies',
         'special_needs',
         'allocated_dhamma_class',
@@ -47,6 +49,7 @@ class Child extends Model
     protected $casts = [
         'age_at_april' => 'integer',
         'age_reference_year' => 'integer',
+        'grade_confirmed_year' => 'integer',
     ];
 
     /**
@@ -140,5 +143,21 @@ class Child extends Model
         return $query->where(fn ($q) => $q
             ->whereHas('parent', fn ($p) => $p->where('registration_status', '!=', ParentModel::STATUS_COMPLETED))
             ->orWhereDoesntHave('enrolments', fn ($e) => $e->where('school_year', SchoolYear::current())));
+    }
+
+    /**
+     * The grade to suggest on the form: the grade on file moved up one grade
+     * per school year since it was last confirmed (re-enrolment), or as it is.
+     */
+    public function suggestedGrade(?int $schoolYear = null): ?string
+    {
+        $schoolYear ??= SchoolYear::current();
+        $confirmed = $this->grade_confirmed_year;
+
+        if ($confirmed === null || $confirmed >= $schoolYear) {
+            return $this->day_school_year;
+        }
+
+        return GradeLevels::advance($this->day_school_year, $schoolYear - $confirmed);
     }
 }

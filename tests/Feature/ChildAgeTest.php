@@ -90,4 +90,30 @@ class ChildAgeTest extends TestCase
         $this->assertSame(2027, (int) $row->age_reference_year);
         $this->assertEquals($updatedAt, Carbon::parse($row->updated_at), 'feeds must not see every child as changed');
     }
+
+    public function test_the_migration_leaves_placeholder_dates_of_birth_blank_and_can_be_rerun(): void
+    {
+        $migration = require database_path('migrations/2026_12_18_000002_replace_children_date_of_birth_with_age_at_april.php');
+        SchoolYear::set(2027);
+
+        $placeholder = Child::factory()->create(['age_at_april' => null]);
+        $future = Child::factory()->create(['age_at_april' => null]);
+
+        $migration->down();
+        // A zero date can only get in with strict mode off, as on old servers.
+        DB::statement("SET SESSION sql_mode = ''");
+        DB::table('children')->where('id', $placeholder->id)->update(['date_of_birth' => '0000-00-00']);
+        DB::table('children')->where('id', $future->id)->update(['date_of_birth' => '2030-01-01']);
+
+        // A run that failed half-way left the age columns behind (MySQL DDL isn't transactional).
+        Schema::table('children', function ($table) {
+            $table->unsignedTinyInteger('age_at_april')->nullable();
+            $table->unsignedSmallInteger('age_reference_year')->nullable();
+        });
+
+        $migration->up();
+
+        $this->assertNull(DB::table('children')->where('id', $placeholder->id)->value('age_at_april'));
+        $this->assertNull(DB::table('children')->where('id', $future->id)->value('age_at_april'));
+    }
 }
