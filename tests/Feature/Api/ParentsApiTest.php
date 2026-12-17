@@ -74,12 +74,12 @@ class ParentsApiTest extends TestCase
             ->assertStatus(401);
     }
 
-    public function test_the_attendance_token_also_works(): void
+    public function test_the_attendance_token_cannot_read_parent_contacts(): void
     {
-        // Both consumers authenticate against the same middleware; the tokens
-        // are separate so either can be revoked, not so routes are partitioned.
+        // Each token reads only its own app's endpoint (2027 review): student-
+        // attendance needs students and classes, never parent contacts.
         $this->getJson($this->endpoint, ['Authorization' => 'Bearer '.$this->attendanceToken])
-            ->assertOk();
+            ->assertForbidden();
     }
 
     public function test_it_returns_registered_households_with_both_guardians(): void

@@ -16,19 +16,27 @@ use Symfony\Component\HttpFoundation\Response;
  * WHICH app made a call. The matched consumer's name is attached to the
  * request as `integration_consumer` for exactly that purpose.
  *
+ * Routes name the consumers allowed to call them (`VerifyApiToken:attendance`),
+ * so each token reads only what its app needs: the attendance token can't
+ * read parent contacts. A valid token for another consumer gets 403.
+ *
  * Fails closed: if no tokens are configured, or none is provided, or none
  * match, the request is rejected with 401. This is the only thing standing
  * between an anonymous caller and family PII, so it must never be optional.
  */
 class VerifyApiToken
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string ...$allowed): Response
     {
         $provided = (string) $request->bearerToken();
         $consumer = $provided === '' ? null : $this->consumerFor($provided);
 
         if ($consumer === null) {
             abort(401, 'Unauthorized.');
+        }
+
+        if ($allowed !== [] && ! in_array($consumer, $allowed, true)) {
+            abort(403, 'This token may not read this endpoint.');
         }
 
         // Let controllers / logging know which app is calling.

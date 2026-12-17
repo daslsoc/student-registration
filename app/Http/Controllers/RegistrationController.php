@@ -190,13 +190,21 @@ class RegistrationController extends Controller
     {
         $request->validate(['email' => 'required|email']);
 
-        try {
-            $parent = ParentModel::where('parent1_email', $request->email)
-                ->orWhere('parent2_email', $request->email)
-                ->firstOrFail();
-        } catch (ModelNotFoundException $e) {
-            return back()->withErrors(['msg' => 'Your email address was not found. Please proceed to register by going to the registration page.']);
+        // The same answer whether or not the email is on file, so this page
+        // can't be used to find out who is registered.
+        $sent = back()->with('status', 'If that email address is registered, a link to update your details is on its way. '.
+            'Nothing after a few minutes? Check your spam folder, or register as a new family.');
+
+        $parent = ParentModel::where('parent1_email', $request->email)
+            ->orWhere('parent2_email', $request->email)
+            ->first();
+
+        if ($parent === null) {
+            Log::info('Update link requested for an email not on file');
+
+            return $sent;
         }
+
         $token = Str::random(64);
         $expiration = now()->addHours(config('auth.registration_link_expiration', 4));
 
@@ -219,7 +227,7 @@ class RegistrationController extends Controller
             Mail::to($parent->parent2_email)->send(new UpdateRegistrationLink($url));
         }
 
-        return back()->with('status', 'A link to update your registration details has been sent to your email.');
+        return $sent;
     }
 
     /**
