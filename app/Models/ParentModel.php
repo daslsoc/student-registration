@@ -45,6 +45,10 @@ class ParentModel extends Model
         'guidelines_accepted',
     ];
 
+    protected $casts = [
+        'roster_note_year' => 'integer',
+    ];
+
     protected $hidden = [
         'update_token', 'payment_token',
     ];

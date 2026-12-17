@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\RegistrationConfirmation;
 use App\Models\Child;
 use App\Models\Enrolment;
 use App\Models\ParentModel;
@@ -203,5 +204,20 @@ class EnrolmentWizardTest extends TestCase
         $this->assertSame('Grade 4', $child->fresh()->suggestedGrade());
         $this->assertSame('Grade 12', GradeLevels::advance('Grade 12', 1));
         $this->get(route('registration.update', self::TOKEN))->assertOk()->assertSee('step');
+    }
+
+    public function test_the_confirmation_email_lists_the_chosen_dates(): void
+    {
+        $parent = $this->pendingFamily();
+        foreach (['2027-02-06' => 'yes', '2027-03-06' => 'no'] as $date => $response) {
+            RosterAvailability::create(['parent_id' => $parent->id, 'school_year' => 2027,
+                'roster_date' => $date, 'response' => $response, 'responded_at' => now()]);
+        }
+
+        $html = (new RegistrationConfirmation($parent->fresh()))->render();
+
+        $this->assertStringContainsString('Saturday 6 February 2027', $html);
+        $this->assertStringNotContainsString('Saturday 6 March 2027', $html);
+        $this->assertStringContainsString('only be rostered on one', $html);
     }
 }
