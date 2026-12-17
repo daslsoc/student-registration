@@ -27,7 +27,7 @@
   <div class="col-md-6">
     <h4>Register New Family</h4>
     <p>
-      New to the school? Click <b>Register New Family</b> below to complete your registration and payment online first. Once registered, please attend the orientation session on <b>{{ config('custom.school.orientation_day') }}</b>.
+      New to the school? Click <b>Register New Family</b> below to complete your registration and payment online first. Once registered, please attend the orientation session @if(\App\Support\Orientation::day())on <b>{{ \App\Support\Orientation::day() }}</b>.@else for {{ \App\Support\SchoolYear::current() }}: the date is <b>to be confirmed</b>, and we will email it to registered families.@endif
     </p>
     <a href="{{ route('registration.form') }}" class="btn btn-success">Register New Family</a>
   </div>

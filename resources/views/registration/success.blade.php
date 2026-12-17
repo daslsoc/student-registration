@@ -22,8 +22,10 @@
         <div class="card-body">
             <h5 class="card-title">What happens next</h5>
             <ul class="mb-0">
-                @if(config('custom.school.orientation_day'))
-                    <li>Please attend the orientation session on <strong>{{ config('custom.school.orientation_day') }}</strong>.</li>
+                @if(\App\Support\Orientation::day())
+                    <li>Please attend the orientation session on <strong>{{ \App\Support\Orientation::day() }}</strong>.</li>
+                @else
+                    <li>The orientation day for {{ \App\Support\SchoolYear::current() }} is <strong>to be confirmed</strong>. We will email you the date.</li>
                 @endif
                 @if(config('custom.socials.whatsapp_join_url'))
                     <li>Join our parents' WhatsApp group to stay up to date:
