@@ -14,17 +14,15 @@ return new class extends Migration
      * charged only the difference). Older rows stay null: they belong to past
      * years. Payments taken since the last roll-over are set to the current year.
      *
-     * parents.payment_amount: what the open Stripe Checkout session was told to
-     * charge, so the success callback records exactly that figure.
+     * payments.stripe_session_id: the Checkout session a payment came from.
+     * Unique, so the success page and the webhook (or a double click) can't
+     * record the same payment twice.
      */
     public function up(): void
     {
         Schema::table('payments', function (Blueprint $table) {
             $table->unsignedSmallInteger('school_year')->nullable()->after('method')->index();
-        });
-
-        Schema::table('parents', function (Blueprint $table) {
-            $table->decimal('payment_amount', 8, 2)->nullable()->after('payment_token');
+            $table->string('stripe_session_id')->nullable()->unique()->after('school_year');
         });
 
         // school:start-year writes the school_year setting, so its updated_at is
@@ -42,12 +40,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('payments', function (Blueprint $table) {
+            $table->dropUnique(['stripe_session_id']);
             $table->dropIndex(['school_year']);
-            $table->dropColumn('school_year');
-        });
-
-        Schema::table('parents', function (Blueprint $table) {
-            $table->dropColumn('payment_amount');
+            $table->dropColumn(['school_year', 'stripe_session_id']);
         });
     }
 };

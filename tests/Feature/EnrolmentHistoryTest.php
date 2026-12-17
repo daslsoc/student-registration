@@ -13,7 +13,7 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Tests\Support\PaysWithStripe;
 use Tests\TestCase;
 
 /**
@@ -22,6 +22,7 @@ use Tests\TestCase;
  */
 class EnrolmentHistoryTest extends TestCase
 {
+    use PaysWithStripe;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -47,10 +48,7 @@ class EnrolmentHistoryTest extends TestCase
             'parent_id' => $parent->id,
             'day_school_year' => 'Grade 2',
         ]);
-        $token = Str::random(32);
-        $parent->update(['payment_token' => $token]);
-
-        $this->get('/registration/success/'.$parent->id.'?token='.$token)->assertOk();
+        $this->payViaStripe($parent)->assertOk();
 
         $this->assertDatabaseHas('enrolments', [
             'child_id' => $child->id,

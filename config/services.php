@@ -37,6 +37,8 @@ return [
 
     'stripe' => [
         'secret' => env('STRIPE_SECRET'),
+        // Signing secret of the /stripe/webhook endpoint (Stripe dashboard → Webhooks).
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
     ],
 
 ];

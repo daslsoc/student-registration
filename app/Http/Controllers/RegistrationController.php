@@ -3,12 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\RegistrationRequest;
-use App\Mail\JoinWhatsAppGroup;
-use App\Mail\RegistrationConfirmation;
 use App\Mail\UpdateRegistrationLink;
 use App\Models\Child;
 use App\Models\ParentModel;
-use App\Models\Payment;
+use App\Services\CheckoutPayments;
 use App\Services\EnrolmentRecorder;
 use App\Services\RegistrationFee;
 use App\Services\StudentNumbers;
@@ -26,7 +24,7 @@ use Illuminate\View\View;
 use League\Csv\Reader;
 use League\Csv\Statement;
 use Stripe\Checkout\Session;
-use Stripe\Stripe;
+use Stripe\Exception\ApiErrorException;
 
 /**
  * Handles school registration logic: new signups, updates, CSV import, Stripe payments.
@@ -123,42 +121,7 @@ class RegistrationController extends Controller
      */
     public function createStripeSession(ParentModel $parent, $price)
     {
-        // 1) Generate a random token (length is up to you)
-        $paymentToken = Str::random(32);
-
-        // 2) Store it on the parent record, with the amount this session charges,
-        // so the success callback records exactly what Stripe was told to take.
-        $parent->update(['payment_token' => $paymentToken, 'payment_amount' => $price]);
-
-        // 3) Build the success URL with the single-use token. The amount is
-        // intentionally NOT in the URL — handleSuccess recomputes it
-        // server-side so it can't be tampered with on the way back.
-        $successUrl = route('registration.success', ['parent' => $parent->id]).'?token='.$paymentToken;
-
-        // 4) Set your Stripe API key
-        Stripe::setApiKey(config('services.stripe.secret'));
-
-        // 5) Create the session
-        $session = Session::create([
-            'allowed_payment_method_types' => ['card'],
-            'line_items' => [[
-                'price_data' => [
-                    'currency' => 'aud',
-                    'product_data' => [
-                        'name' => 'School Registration Payment',
-                    ],
-                    'unit_amount' => (int) round($price * 100), // cents; Stripe requires an integer
-                ],
-                'quantity' => 1,
-            ]],
-            'mode' => 'payment',
-            'success_url' => $successUrl,
-            'cancel_url' => route('registration.form'),
-        ]);
-
-        Log::info("Stripe session created for parent_id={$parent->id} price={$price}");
-
-        return $session;
+        return app(CheckoutPayments::class)->start($parent, (float) $price);
     }
 
     /**
@@ -170,54 +133,42 @@ class RegistrationController extends Controller
     public function handleSuccess(Request $request, $parentId)
     {
         $parent = ParentModel::findOrFail($parentId);
+        $sessionId = (string) $request->query('session_id', '');
 
-        // 1) Retrieve the token from query string
-        $providedToken = $request->query('token');
-
-        // 2) Check if it matches parent->payment_token (constant-time compare)
-        if (! $providedToken || ! $parent->payment_token
-            || ! hash_equals($parent->payment_token, $providedToken)) {
-            // Token is invalid or empty => skip payment creation
-            Log::warning('Tried to access the successful payment URL again');
-
-            return redirect()->route('registration.form')
-                ->withErrors(['msg' => 'Payment already recorded or not valid.']);
+        // Stripe is the proof of payment, not this URL: ask Stripe about the
+        // session, and only for a session that belongs to this family.
+        if (! str_starts_with($sessionId, 'cs_')) {
+            return $this->paymentNotConfirmed($parent, 'no session');
         }
 
-        // 3) If token is valid, create the Payment for the amount stored when
-        // the Checkout session was created (never the user-controllable query
-        // string). A session opened before that column existed falls back to
-        // what the family owes now.
-        $payment = Payment::create([
-            'parent_id' => $parent->id,
-            'amount_paid' => $parent->payment_amount ?? app(RegistrationFee::class)->dueFor($parent),
-            'paid_date' => now(),
-            'method' => 'online',
-            'school_year' => SchoolYear::current(),
-        ]);
+        $checkout = app(CheckoutPayments::class);
 
-        // 4) Mark as completed
-        $parent->update(['registration_status' => ParentModel::STATUS_COMPLETED]);
-        Log::info('Payment recorded', ['id' => $payment->id, 'parent_id' => $payment->parent_id]);
+        try {
+            $session = $checkout->retrieve($sessionId);
+        } catch (ApiErrorException $e) {
+            Log::warning('Could not retrieve Checkout session', ['parent_id' => $parent->id, 'error' => $e->getMessage()]);
 
-        // 4b) Allocate and enrol every child not yet enrolled this year (all of
-        // them on a first payment; only the added ones on a top-up). Admin
-        // class overrides on already-enrolled children are kept.
-        app(EnrolmentRecorder::class)->enrolUnpaidChildren($parent);
-
-        // 5) Clear the token so it’s single-use
-        $parent->update(['payment_token' => null, 'payment_amount' => null]);
-
-        // 6) Send confirmation mail, show success page, etc.
-        Mail::to($parent->parent1_email)->send(new RegistrationConfirmation($parent));
-        Mail::to($parent->parent1_email)->send(new JoinWhatsAppGroup($parent));
-
-        if ($parent->parent2_email) {
-            Mail::to($parent->parent2_email)->send(new RegistrationConfirmation($parent));
-            Mail::to($parent->parent2_email)->send(new JoinWhatsAppGroup($parent));
+            return $this->paymentNotConfirmed($parent, 'stripe error');
         }
 
-        return view('registration.success', ['parent' => $parent]);
+        if ((string) $session->client_reference_id !== (string) $parent->id) {
+            return $this->paymentNotConfirmed($parent, 'session belongs to another family');
+        }
+
+        // Records the payment, or does nothing if the webhook got there first.
+        if ($checkout->record($session) === null) {
+            return $this->paymentNotConfirmed($parent, 'not paid');
+        }
+
+        return view('registration.success', ['parent' => $parent->fresh()]);
+    }
+
+    private function paymentNotConfirmed(ParentModel $parent, string $reason): RedirectResponse
+    {
+        Log::warning('Success page without a confirmed payment', ['parent_id' => $parent->id, 'reason' => $reason]);
+
+        return redirect()->route('registration.form')->withErrors(['msg' => 'We could not confirm your payment. '.
+            'If you were charged, your registration will be confirmed by email shortly; otherwise please try again.']);
     }
 
     /**

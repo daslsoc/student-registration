@@ -10,7 +10,9 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RegistrationController;
+use App\Http\Controllers\StripeWebhookController;
 use App\Http\Middleware\EnsureUserIsActive;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 // Public
@@ -21,7 +23,14 @@ Route::get('/registration', [RegistrationController::class, 'showRegistrationFor
 Route::post('/registration', [RegistrationController::class, 'handleRegistration'])
     ->middleware('throttle:10,1')
     ->name('registration.submit');
-Route::get('/registration/success/{parent}', [RegistrationController::class, 'handleSuccess'])->name('registration.success');
+Route::get('/registration/success/{parent}', [RegistrationController::class, 'handleSuccess'])
+    ->middleware('throttle:20,1')
+    ->name('registration.success');
+
+// Stripe signs its calls (StripeWebhookController), so no CSRF token.
+Route::post('/stripe/webhook', StripeWebhookController::class)
+    ->withoutMiddleware([ValidateCsrfToken::class])
+    ->name('stripe.webhook');
 
 Route::get('/registration/retrieve', [RegistrationController::class, 'showRetrieveDetailsForm'])->name('registration.retrieve');
 Route::post('/registration/retrieve', [RegistrationController::class, 'sendUpdateLink'])

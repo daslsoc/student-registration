@@ -25,6 +25,7 @@ class Payment extends Model
         'paid_date',
         'method',
         'school_year',
+        'stripe_session_id',
     ];
 
     /**

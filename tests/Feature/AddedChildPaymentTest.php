@@ -33,7 +33,7 @@ class AddedChildPaymentTest extends TestCase
         parent::setUp();
         Mail::fake();
         config(['services.stripe.secret' => 'sk_test_fake']);
-        FakeStripeHttpClient::$lastParams = null;
+        FakeStripeHttpClient::reset();
         ApiRequestor::setHttpClient(new FakeStripeHttpClient);
     }
 
@@ -112,15 +112,13 @@ class AddedChildPaymentTest extends TestCase
         $this->assertTrue(Child::query()->unpaid()->whereKey($this->added()->id)->exists());
 
         // Stripe returns.
-        $token = $parent->fresh()->payment_token;
-        $this->get("/registration/success/{$parent->id}?token={$token}")->assertOk();
+        $this->get(route('registration.success', $parent).'?session_id='.FakeStripeHttpClient::SESSION_ID)->assertOk();
 
         $this->assertDatabaseHas('payments', ['parent_id' => $parent->id, 'amount_paid' => 50, 'school_year' => SchoolYear::current()]);
         $this->assertSame(2, Child::query()->paid()->count());
         $this->assertSame('Class A', $this->added()->allocated_dhamma_class); // Grade 1 → Class A by the rule
         $first = $parent->children()->where('first_name', '!=', 'Added')->first();
         $this->assertSame('Class A', $first->allocated_dhamma_class, 'existing child keeps its class');
-        $this->assertNull($parent->fresh()->payment_amount);
     }
 
     public function test_a_family_on_the_family_rate_adds_a_child_at_no_cost(): void
@@ -183,7 +181,7 @@ class AddedChildPaymentTest extends TestCase
         $this->assertNotNull($session);
         $this->assertSame(15000, FakeStripeHttpClient::$lastParams['line_items'][0]['price_data']['unit_amount']);
 
-        $this->get("/registration/success/{$parent->id}?token={$parent->fresh()->payment_token}")->assertOk();
+        $this->get(route('registration.success', $parent).'?session_id='.FakeStripeHttpClient::SESSION_ID)->assertOk();
 
         $this->assertSame(2, Child::query()->paid()->count());
         $this->assertDatabaseHas('payments', ['parent_id' => $parent->id, 'amount_paid' => 150, 'school_year' => SchoolYear::current()]);

@@ -37,7 +37,6 @@ class ParentModel extends Model
         'update_token',
         'token_expires_at',
         'payment_token',
-        'payment_amount',
         'registration_status',
         'postcode',
         'guidelines_accepted',
