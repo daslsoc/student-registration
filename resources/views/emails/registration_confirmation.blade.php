@@ -52,7 +52,7 @@
 <div style="margin-bottom: 10px;">
     <strong>Child Name:</strong> {{ $child->first_name }} {{ $child->last_name }}<br>
     <strong>Gender:</strong> {{ $child->gender }}<br>
-    <strong>Date of Birth:</strong> {{ $child->date_of_birth }}<br>
+    <strong>Age on {{ \App\Support\ChildAge::referenceLabel(\App\Support\SchoolYear::current()) }}:</strong> {{ $child->ageAtApril() ?? '—' }}<br>
     <strong>Residency Status:</strong> {{ $child->residency_status }}<br>
     <strong>Day School:</strong> {{ $child->day_school_name }} (Year: {{ $child->day_school_year }})<br>
     <strong>Allocated Class for {{ \App\Support\SchoolYear::current() }}:</strong>

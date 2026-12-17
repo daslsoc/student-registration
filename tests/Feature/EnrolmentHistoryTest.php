@@ -231,7 +231,7 @@ class EnrolmentHistoryTest extends TestCase
                 'first_name' => $child->first_name,
                 'last_name' => $child->last_name,
                 'gender' => 'Male',
-                'date_of_birth' => '2015-05-05',
+                'age_at_april' => 12,
                 'residency_status' => 'Citizen',
                 'day_school_name' => 'XYZ School',
                 'day_school_year' => 'Grade 2',

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Support\SchoolYear;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -31,7 +30,8 @@ class Child extends Model
         'first_name',
         'last_name',
         'gender',
-        'date_of_birth',
+        'age_at_april',
+        'age_reference_year',
         'residency_status',
         'day_school_name',
         'day_school_year',
@@ -42,6 +42,11 @@ class Child extends Model
         'student_number',
         'year_of_first_registration',
         'photography_allowed',
+    ];
+
+    protected $casts = [
+        'age_at_april' => 'integer',
+        'age_reference_year' => 'integer',
     ];
 
     /**
@@ -90,9 +95,18 @@ class Child extends Model
         return $this->enrolments_count ?? $this->enrolments()->count();
     }
 
-    public function age()
+    /**
+     * Age on 30 April of $schoolYear (default: the current school year),
+     * projected from the stored age and the year it was given for. Null when
+     * no age is on file.
+     */
+    public function ageAtApril(?int $schoolYear = null): ?int
     {
-        return Carbon::parse($this->attributes['date_of_birth'])->age;
+        if ($this->age_at_april === null || $this->age_reference_year === null) {
+            return null;
+        }
+
+        return $this->age_at_april + (($schoolYear ?? SchoolYear::current()) - $this->age_reference_year);
     }
 
     /**

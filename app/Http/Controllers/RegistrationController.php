@@ -86,6 +86,7 @@ class RegistrationController extends Controller
         foreach ($validated['children'] as $childData) {
             $childData['student_number'] = $this->assignStudentNumber();
             $childData['year_of_first_registration'] = SchoolYear::current();
+            $childData['age_reference_year'] = SchoolYear::current();
             $child = new Child($childData);
             $parent->children()->save($child);
 
@@ -343,11 +344,15 @@ class RegistrationController extends Controller
                 // so a parent can't change it once the child is on file.
                 unset($childData['year_of_first_registration']);
 
+                // The age entered is the age on 30 April of this school year.
+                $childData['age_reference_year'] = SchoolYear::current();
+
                 $child->update($childData);
                 Log::info('Child updated', ['id' => $child->id]);
             } else {
                 $childData['student_number'] = $this->assignStudentNumber();
                 $childData['year_of_first_registration'] = SchoolYear::current();
+                $childData['age_reference_year'] = SchoolYear::current();
                 $child = new Child($childData);
                 $parent->children()->save($child);
 
@@ -473,7 +478,9 @@ class RegistrationController extends Controller
                         'first_name' => $record["Child{$i}FirstName"],
                         'last_name' => $record["Child{$i}LastName"],
                         'gender' => $record["Child{$i}Gender"],
-                        'date_of_birth' => $record["Child{$i}DateOfBirth"],
+                        // Age on 30 April of the current school year.
+                        'age_at_april' => filled($record["Child{$i}AgeAtApril"] ?? null) ? (int) $record["Child{$i}AgeAtApril"] : null,
+                        'age_reference_year' => SchoolYear::current(),
                         'residency_status' => $record["Child{$i}ResidencyStatus"],
                         'day_school_name' => $record["Child{$i}DaySchoolName"],
                         'day_school_year' => $record["Child{$i}DaySchoolYear"],

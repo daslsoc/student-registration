@@ -81,8 +81,9 @@ export function initRegistrationForm(doc = document) {
             if (name) {
                 el.setAttribute('name', renameChildField(name, childIndex));
             }
-            if (el.id) {
-                el.id = renameChildId(el.id, childIndex);
+            const describedBy = el.getAttribute('aria-describedby');
+            if (describedBy) {
+                el.setAttribute('aria-describedby', renameChildId(describedBy, childIndex));
             }
             el.classList.remove('is-invalid');
             el.value = '';
@@ -91,6 +92,11 @@ export function initRegistrationForm(doc = document) {
             if (name && (name.includes('[allergies]') || name.includes('[special_needs]'))) {
                 el.value = 'None';
             }
+        });
+
+        // Every id in the block (inputs, help text), so none is duplicated.
+        newBlock.querySelectorAll('[id]').forEach((el) => {
+            el.id = renameChildId(el.id, childIndex);
         });
 
         newBlock.querySelectorAll('label[for]').forEach((label) => {

@@ -11,8 +11,8 @@ describe('renameChildField', () => {
     it('rewrites the child index while preserving the field key', () => {
         expect(renameChildField('children[0][first_name]', 2))
             .toBe('children[2][first_name]');
-        expect(renameChildField('children[0][date_of_birth]', 1))
-            .toBe('children[1][date_of_birth]');
+        expect(renameChildField('children[0][age_at_april]', 1))
+            .toBe('children[1][age_at_april]');
     });
 
     it('rewrites from any starting index, not just [0]', () => {
@@ -76,6 +76,8 @@ describe('initRegistrationForm', () => {
                     <select name="children[0][gender]"><option>Male</option></select>
                     <input name="children[0][allergies]" value="" />
                     <input name="children[0][special_needs]" value="" />
+                    <input id="child_0_age_at_april" name="children[0][age_at_april]" aria-describedby="child_0_age_help" value="7" />
+                    <div id="child_0_age_help">Age on 30 April</div>
                 </div>
             </div>
         `;
@@ -109,6 +111,17 @@ describe('initRegistrationForm', () => {
         expect(blocks[1].querySelector('label').htmlFor).toBe('child_1_first_name');
         // The original block is untouched, so ids stay unique on the page.
         expect(document.querySelectorAll('#child_0_first_name')).toHaveLength(1);
+    });
+
+    it('re-indexes help text ids and the aria-describedby that points at them', () => {
+        initRegistrationForm(document);
+        document.getElementById('addChildBtn').click();
+
+        const age = document.querySelectorAll('.child-block')[1].querySelector('[name="children[1][age_at_april]"]');
+        expect(age.getAttribute('aria-describedby')).toBe('child_1_age_help');
+        expect(document.querySelectorAll('#child_1_age_help')).toHaveLength(1);
+        expect(document.querySelectorAll('#child_0_age_help')).toHaveLength(1);
+        expect(age.value).toBe('');
     });
 
     it('defaults a new child\'s allergies and special needs to "None"', () => {

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ParentModel;
+use App\Support\SchoolYear;
 
 /**
  * Writes the parents-and-children CSV: one row per enrolled child, with the
@@ -16,7 +17,7 @@ class FamilyCsvExporter
         'PaymentStatus', 'StudentID', 'Parent1FirstName', 'Parent1LastName', 'Parent1Email', 'Parent1Phone',
         'Parent2FirstName', 'Parent2LastName', 'Parent2Email', 'Parent2Phone',
         'EmergencyContact', 'EmergencyPhone', 'Relationship', 'ChildFirstName',
-        'ChildLastName', 'DOB', 'Residency', 'SchoolName', 'SchoolYear', 'Allergies',
+        'ChildLastName', 'AgeAt30April', 'Residency', 'SchoolName', 'SchoolYear', 'Allergies',
         'SpecialNeeds', 'AllocatedDhammaClass', 'AllocatedSinhalaClass', 'YearsAttended',
     ];
 
@@ -33,13 +34,16 @@ class FamilyCsvExporter
 
         $rows = 0;
 
-        $parents = ParentModel::with(['children' => fn ($q) => $q->withCount('enrolments')])->get();
+        $year = SchoolYear::current();
+        $parents = ParentModel::with(['children' => fn ($q) => $q->withCount('enrolments')
+            ->withExists(['enrolments as enrolled_this_year' => fn ($e) => $e->where('school_year', $year)])])->get();
 
         foreach ($parents as $parent) {
             foreach ($parent->children as $child) {
                 $row = [
-                    // Same per-year truth as the list page and Child::scopePaid().
-                    $parent->registration_status === ParentModel::STATUS_COMPLETED ? 'Paid' : 'Pending',
+                    // Same per-child truth as Child::scopePaid(): family paid AND child enrolled this year.
+                    $parent->registration_status !== ParentModel::STATUS_COMPLETED ? 'Pending'
+                        : ($child->enrolled_this_year ? 'Paid' : 'NotPaid'),
                     $child->student_number,
                     $parent->parent1_first_name,
                     $parent->parent1_last_name,
@@ -54,7 +58,7 @@ class FamilyCsvExporter
                     $parent->relationship_to_family,
                     $child->first_name,
                     $child->last_name,
-                    $child->date_of_birth,
+                    $child->ageAtApril(), // projected to the current school year
                     $child->residency_status,
                     $child->day_school_name,
                     $child->day_school_year,

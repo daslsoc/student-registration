@@ -298,16 +298,21 @@
                 </div>
 
                 <div class="mb-3 row">
-                    <label for="child_{{ $index }}_date_of_birth" class="col-sm-3 col-form-label">Date of Birth</label>
+                    <label for="child_{{ $index }}_age_at_april" class="col-sm-3 col-form-label">Age on {{ \App\Support\ChildAge::referenceLabel(\App\Support\SchoolYear::current()) }}</label>
                     <div class="col-sm-2">
-                        <input id="child_{{ $index }}_date_of_birth" type="date"
-                                class="form-control @error('children.'.$index.'.date_of_birth') is-invalid @enderror"
-                                name="children[{{ $index }}][date_of_birth]"
-                                value="{{ old('children.'.$index.'.date_of_birth', $child->date_of_birth) }}"
+                        <input id="child_{{ $index }}_age_at_april" type="number" inputmode="numeric"
+                                min="{{ \App\Support\ChildAge::minimum() }}" max="18" step="1"
+                                class="form-control @error('children.'.$index.'.age_at_april') is-invalid @enderror"
+                                name="children[{{ $index }}][age_at_april]"
+                                value="{{ old('children.'.$index.'.age_at_april', $child->ageAtApril()) }}"
+                                aria-describedby="child_{{ $index }}_age_help"
                                 required>
-                        @error('children.'.$index.'.date_of_birth')
+                        @error('children.'.$index.'.age_at_april')
                             <small class="text-danger">{{ $message }}</small>
                         @enderror
+                    </div>
+                    <div class="col-sm-7 form-text" id="child_{{ $index }}_age_help">
+                        Their age on 30 April this school year. We no longer ask for a date of birth.
                     </div>
                 </div>
 

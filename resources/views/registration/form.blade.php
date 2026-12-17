@@ -267,16 +267,21 @@
             </div>
 
             <div class="mb-3 row">
-                <label for="child_0_date_of_birth" class="col-sm-3 col-form-label">Date of Birth</label>
+                <label for="child_0_age_at_april" class="col-sm-3 col-form-label">Age on {{ \App\Support\ChildAge::referenceLabel(\App\Support\SchoolYear::current()) }}</label>
                 <div class="col-sm-2">
-                    <input id="child_0_date_of_birth" type="date"
-                        class="form-control @error('children.0.date_of_birth') is-invalid @enderror"
-                        name="children[0][date_of_birth]"
-                        value="{{ old('children.0.date_of_birth') }}"
+                    <input id="child_0_age_at_april" type="number" inputmode="numeric"
+                        min="{{ \App\Support\ChildAge::minimum() }}" max="18" step="1"
+                        class="form-control @error('children.0.age_at_april') is-invalid @enderror"
+                        name="children[0][age_at_april]"
+                        value="{{ old('children.0.age_at_april') }}"
+                        aria-describedby="child_0_age_help"
                         required>
-                    @error('children.0.date_of_birth')
+                    @error('children.0.age_at_april')
                     <small class="text-danger">{{ $message }}</small>
                     @enderror
+                </div>
+                <div class="col-sm-7 form-text" id="child_0_age_help">
+                    How old your child will be on 30 April. Children must be at least {{ \App\Support\ChildAge::minimum() }}.
                 </div>
             </div>
 

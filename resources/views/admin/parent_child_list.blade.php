@@ -60,7 +60,7 @@
                         </td>
                         <td class="small text-center">{{ $child->yearsAttended() }}</td>
                         <td class="small">
-                            DOB: {{ $child->date_of_birth }}<br>
+                            Age on 30 April: {{ $child->ageAtApril() ?? '—' }}<br>
                             Residency: {{ $child->residency_status }}<br>
                             School: {{ $child->day_school_name }}<br>
                             Allergies: {{ $child->allergies ?? 'None' }}<br>

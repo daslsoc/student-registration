@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Support\ChildAge;
 use App\Support\SchoolYear;
-use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -47,11 +47,8 @@ class RegistrationRequest extends FormRequest
             'children.*.first_name' => 'required|string|max:255',
             'children.*.last_name' => 'required|string|max:255',
             'children.*.gender' => 'required|string|in:Male,Female',
-            'children.*.date_of_birth' => [
-                'required',
-                'date_format:Y-m-d',
-                'before:'.Carbon::now()->subYears(config('custom.school.minimum_child_age'))->format('Y-m-d'),
-            ],
+            // Age on 30 April of the school year (see App\Support\ChildAge).
+            'children.*.age_at_april' => 'required|integer|min:'.ChildAge::minimum().'|max:18',
             'children.*.residency_status' => 'required|string|in:Temporary Resident,Permanent Resident,Citizen',
             'children.*.day_school_name' => 'required|string|max:255',
             'children.*.day_school_year' => 'required|string|in:Pre School,Kindergarten,Grade 1,Grade 2,Grade 3,Grade 4,Grade 5,Grade 6,Grade 7,Grade 8,Grade 9,Grade 10,Grade 11,Grade 12',
@@ -59,6 +56,18 @@ class RegistrationRequest extends FormRequest
             'children.*.special_needs' => 'nullable|string',
             'children.*.year_of_first_registration' => 'nullable|integer|min:1991|max:'.SchoolYear::current(),
             'children.*.photography_allowed' => 'accepted|sometimes',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        $on = ChildAge::referenceLabel(SchoolYear::current());
+
+        return [
+            'children.*.age_at_april.required' => "Please enter each child's age on {$on}.",
+            'children.*.age_at_april.min' => "Children must be at least :min years old on {$on}.",
+            'children.*.age_at_april.max' => "Please check the age: it should be the child's age on {$on}.",
         ];
     }
 }

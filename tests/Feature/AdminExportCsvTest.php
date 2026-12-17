@@ -198,7 +198,9 @@ class AdminExportCsvTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         $paid = ParentModel::factory()->create(['registration_status' => ParentModel::STATUS_COMPLETED]);
-        Child::factory()->create(['parent_id' => $paid->id, 'first_name' => 'PaidKid', 'student_number' => 4321]);
+        Child::factory()->enrolledThisYear()->create(['parent_id' => $paid->id, 'first_name' => 'PaidKid', 'student_number' => 4321]);
+        // Added to the paid family afterwards, difference not settled.
+        Child::factory()->create(['parent_id' => $paid->id, 'first_name' => 'AddedKid', 'student_number' => 4322]);
 
         $pending = ParentModel::factory()->create(['registration_status' => ParentModel::STATUS_PENDING]);
         Child::factory()->create(['parent_id' => $pending->id, 'first_name' => 'PendingKid', 'student_number' => 8765]);
@@ -218,5 +220,6 @@ class AdminExportCsvTest extends TestCase
         $this->assertSame('Paid', $byName['PaidKid']['PaymentStatus']);
         $this->assertSame('8765', $byName['PendingKid']['StudentID']);
         $this->assertSame('Pending', $byName['PendingKid']['PaymentStatus']);
+        $this->assertSame('NotPaid', $byName['AddedKid']['PaymentStatus']);
     }
 }
