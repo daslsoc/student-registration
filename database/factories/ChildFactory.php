@@ -3,7 +3,9 @@
 namespace Database\Factories;
 
 use App\Models\Child;
+use App\Models\Enrolment;
 use App\Models\ParentModel;
+use App\Support\SchoolYear;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -42,5 +44,20 @@ class ChildFactory extends Factory
             'student_number' => $this->faker->unique()->numberBetween(1000, 9999),
             'year_of_first_registration' => Carbon::now()->year,
         ];
+    }
+
+    /**
+     * Paid for the current school year: the per-child half of Child::scopePaid
+     * (the family must also be `completed`).
+     */
+    public function enrolledThisYear(): static
+    {
+        return $this->afterCreating(fn (Child $child) => Enrolment::query()->create([
+            'child_id' => $child->id,
+            'school_year' => SchoolYear::current(),
+            'day_school_year' => $child->day_school_year,
+            'paid_at' => now(),
+            'estimated' => false,
+        ]));
     }
 }

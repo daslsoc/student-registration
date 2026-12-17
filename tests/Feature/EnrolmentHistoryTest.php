@@ -90,8 +90,8 @@ class EnrolmentHistoryTest extends TestCase
         $parent = ParentModel::factory()->create();
         $child = Child::factory()->create(['parent_id' => $parent->id]);
 
-        app(EnrolmentRecorder::class)->recordPaid($parent);
-        app(EnrolmentRecorder::class)->recordPaid($parent);
+        app(EnrolmentRecorder::class)->enrolUnpaidChildren($parent);
+        app(EnrolmentRecorder::class)->enrolUnpaidChildren($parent);
 
         $this->assertSame(1, Enrolment::query()->where('child_id', $child->id)->count());
     }

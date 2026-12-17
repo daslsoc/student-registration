@@ -9,13 +9,15 @@ use App\Mail\UpdateRegistrationLink;
 use App\Models\Child;
 use App\Models\ParentModel;
 use App\Models\Payment;
-use App\Models\StudentNumberTracker;
-use App\Services\ClassAllocator;
 use App\Services\EnrolmentRecorder;
+use App\Services\RegistrationFee;
+use App\Services\StudentNumbers;
 use App\Support\SchoolYear;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -32,34 +34,13 @@ use Stripe\Stripe;
 class RegistrationController extends Controller
 {
     /**
-     * Registration fee for a given number of children. This is the single
-     * source of truth for pricing — used both when creating the Stripe
-     * charge and when recording the payment, so the stored amount can never
-     * diverge from what was actually charged.
-     *
-     * @return int|float
-     */
-    private function priceForChildCount(int $childCount)
-    {
-        return $childCount > 1
-            ? config('custom.pricing.multiple_children')
-            : config('custom.pricing.single_child');
-    }
-
-    /**
      * Retrieve the next student number from the tracker.
      *
      * @return int
      */
     private function assignStudentNumber()
     {
-        $tracker = StudentNumberTracker::firstOrCreate(['id' => 1]);
-        $tracker->current_number += 1;
-        $tracker->save();
-
-        Log::info("Assigned new student number = {$tracker->current_number}");
-
-        return $tracker->current_number;
+        return app(StudentNumbers::class)->next();
     }
 
     /**
@@ -111,7 +92,7 @@ class RegistrationController extends Controller
             Log::info("Child created for parent_id={$parent->id}", ['id' => $child->id, 'student_number' => $child->student_number]);
         }
 
-        $price = $this->priceForChildCount(count($validated['children']));
+        $price = app(RegistrationFee::class)->dueFor($parent);
 
         $stripeSession = $this->createStripeSession($parent, $price);
 
@@ -144,8 +125,9 @@ class RegistrationController extends Controller
         // 1) Generate a random token (length is up to you)
         $paymentToken = Str::random(32);
 
-        // 2) Store it on the parent record
-        $parent->update(['payment_token' => $paymentToken]);
+        // 2) Store it on the parent record, with the amount this session charges,
+        // so the success callback records exactly what Stripe was told to take.
+        $parent->update(['payment_token' => $paymentToken, 'payment_amount' => $price]);
 
         // 3) Build the success URL with the single-use token. The amount is
         // intentionally NOT in the URL — handleSuccess recomputes it
@@ -164,7 +146,7 @@ class RegistrationController extends Controller
                     'product_data' => [
                         'name' => 'School Registration Payment',
                     ],
-                    'unit_amount' => $price * 100,
+                    'unit_amount' => (int) round($price * 100), // cents; Stripe requires an integer
                 ],
                 'quantity' => 1,
             ]],
@@ -201,41 +183,29 @@ class RegistrationController extends Controller
                 ->withErrors(['msg' => 'Payment already recorded or not valid.']);
         }
 
-        // 3) If token is valid, create the Payment. The amount is recomputed
-        // server-side from the child count + pricing config — never taken from
-        // the (user-controllable) ?amount= query string, so the recorded figure
-        // always matches what Stripe was told to charge.
+        // 3) If token is valid, create the Payment for the amount stored when
+        // the Checkout session was created (never the user-controllable query
+        // string). A session opened before that column existed falls back to
+        // what the family owes now.
         $payment = Payment::create([
             'parent_id' => $parent->id,
-            'amount_paid' => $this->priceForChildCount($parent->children()->count()),
+            'amount_paid' => $parent->payment_amount ?? app(RegistrationFee::class)->dueFor($parent),
             'paid_date' => now(),
             'method' => 'online',
+            'school_year' => SchoolYear::current(),
         ]);
 
         // 4) Mark as completed
         $parent->update(['registration_status' => ParentModel::STATUS_COMPLETED]);
         Log::info('Payment recorded', ['id' => $payment->id, 'parent_id' => $payment->parent_id]);
 
-        // 4b) Auto-allocate each child to a class for both subjects from their
-        // day-school year. Bumps children.updated_at, which the attendance app
-        // uses as the "what changed" clock. Admins can override later.
-        $allocator = app(ClassAllocator::class);
-        foreach ($parent->children as $child) {
-            $class = $allocator->classForGrade($child->day_school_year);
-            if ($class !== null) {
-                $child->update([
-                    'allocated_dhamma_class' => $class,
-                    'allocated_sinhala_class' => $class,
-                ]);
-            }
-        }
-
-        // 4c) Record the enrolment for the school year, after allocation so the
-        // row carries the classes the children were given.
-        app(EnrolmentRecorder::class)->recordPaid($parent);
+        // 4b) Allocate and enrol every child not yet enrolled this year (all of
+        // them on a first payment; only the added ones on a top-up). Admin
+        // class overrides on already-enrolled children are kept.
+        app(EnrolmentRecorder::class)->enrolUnpaidChildren($parent);
 
         // 5) Clear the token so it’s single-use
-        $parent->update(['payment_token' => null]);
+        $parent->update(['payment_token' => null, 'payment_amount' => null]);
 
         // 6) Send confirmation mail, show success page, etc.
         Mail::to($parent->parent1_email)->send(new RegistrationConfirmation($parent));
@@ -369,6 +339,10 @@ class RegistrationController extends Controller
                     $childData['photography_allowed'] = '';
                 }
 
+                // The first-registration year drives the years-attended history,
+                // so a parent can't change it once the child is on file.
+                unset($childData['year_of_first_registration']);
+
                 $child->update($childData);
                 Log::info('Child updated', ['id' => $child->id]);
             } else {
@@ -389,16 +363,42 @@ class RegistrationController extends Controller
             }
         }
 
-        // if already paid then redirect to success page
-        if ($parent->registration_status != ParentModel::STATUS_COMPLETED) {
-            $price = $this->priceForChildCount(count($validated['children']));
+        return $this->settleAfterUpdate($parent);
+    }
 
-            $stripeSession = $this->createStripeSession($parent, $price);
+    /**
+     * After an update: a family that hasn't paid this year goes to Checkout
+     * for the full fee. A paid family that added children owes the difference
+     * between the fee for the larger family and what it already paid this
+     * year: when that is $0 (already on the family rate, or waived) the new
+     * children are enrolled straight away, otherwise the family pays the
+     * difference first. Until then the new children are not on the roster.
+     */
+    private function settleAfterUpdate(ParentModel $parent): RedirectResponse
+    {
+        $recorder = app(EnrolmentRecorder::class);
+        $due = app(RegistrationFee::class)->dueFor($parent);
 
-            return redirect($stripeSession->url);
-        } else {
-            return back()->with('status', 'Details Updates');
+        if ($parent->registration_status !== ParentModel::STATUS_COMPLETED) {
+            return redirect($this->createStripeSession($parent, $due)->url);
         }
+
+        if ($recorder->unenrolledChildren($parent)->isEmpty()) {
+            return back()->with('status', 'Your details have been updated.');
+        }
+
+        if ($due <= 0) {
+            $enrolled = $recorder->enrolUnpaidChildren($parent);
+            Log::info('Added children enrolled at no extra cost', ['parent_id' => $parent->id, 'children' => $enrolled->pluck('id')]);
+
+            return back()->with('status', 'Your details have been updated, and the new '.
+                str('child')->plural($enrolled->count()).' '.($enrolled->count() === 1 ? 'is' : 'are').
+                ' enrolled at no extra cost.');
+        }
+
+        Log::info('Top-up payment started for added children', ['parent_id' => $parent->id, 'amount' => $due]);
+
+        return redirect($this->createStripeSession($parent, $due)->url);
     }
 
     /**
@@ -429,6 +429,25 @@ class RegistrationController extends Controller
 
         $records = Statement::create()->process($csv);
 
+        // All or nothing: a student number already in use (unique index) rolls
+        // the whole file back instead of leaving half a family imported.
+        try {
+            DB::transaction(fn () => $this->importRecords($records, (int) $request->input('default_registration_year')));
+        } catch (UniqueConstraintViolationException $e) {
+            Log::warning('CSV import rolled back: duplicate student number');
+
+            return back()->withErrors(['csv_file' => 'A student number in the file is already in use (or appears twice). Nothing was imported.']);
+        }
+
+        // Imported numbers must never be handed out again.
+        app(StudentNumbers::class)->catchUp();
+
+        return back()->with('status', 'CSV data has been successfully imported!');
+    }
+
+    /** @param  iterable<array<string,string>>  $records */
+    private function importRecords(iterable $records, int $defaultRegistrationYear): void
+    {
         foreach ($records as $record) {
             $parent = ParentModel::create([
                 'parent1_first_name' => $record['Parent1FirstName'],
@@ -460,8 +479,11 @@ class RegistrationController extends Controller
                         'day_school_year' => $record["Child{$i}DaySchoolYear"],
                         'allergies' => $record["Child{$i}Allergies"],
                         'special_needs' => $record["Child{$i}SpecialNeeds"],
-                        'student_number' => $record["Child{$i}StudentNumber"],
-                        'year_of_first_registration' => $request->input('default_registration_year'),
+                        // A blank number gets the next one.
+                        'student_number' => filled($record["Child{$i}StudentNumber"] ?? null)
+                            ? (int) $record["Child{$i}StudentNumber"]
+                            : app(StudentNumbers::class)->next(),
+                        'year_of_first_registration' => $defaultRegistrationYear,
                         'photography_allowed' => filter_var($record["Child{$i}PhotographyAllowed"], FILTER_VALIDATE_BOOLEAN),
                     ];
                     $child = $parent->children()->create($childData);
@@ -470,7 +492,5 @@ class RegistrationController extends Controller
                 }
             }
         }
-
-        return back()->with('status', 'CSV data has been successfully imported!');
     }
 }

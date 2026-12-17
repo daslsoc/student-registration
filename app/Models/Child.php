@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SchoolYear;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -95,33 +96,35 @@ class Child extends Model
     }
 
     /**
-     * Children whose family has paid for the CURRENT school year.
+     * Children paid for in the CURRENT school year: the family has paid this
+     * year AND the child has this year's enrolment row.
      *
-     * Families pay every year. The roll-over (school:start-year, see docs/operations.md) flips
-     * `parents.registration_status` back to `pending` but deliberately KEEPS
-     * payment history, so a "has any payment with a paid_date" test would count
-     * last year's payers as paid forever — putting non-returning students on the
-     * allocation worklist and keeping them on the attendance roster. The
-     * registration status is the per-year truth, so scope on that.
+     * Families pay every year. The roll-over (school:start-year, see
+     * docs/operations.md) flips `parents.registration_status` back to
+     * `pending` but keeps payment history, so the status is the per-year truth
+     * for the family. The enrolment row is the per-child truth: it is written
+     * only when a payment (or a $0 top-up, or an admin mark-paid) settles that
+     * child (App\Services\EnrolmentRecorder). A child added to a paid family
+     * afterwards, by the update form or directly in the database, therefore
+     * stays unpaid until the difference is settled; in 2026 seven children got
+     * onto the roster that way.
      */
     public function scopePaid(Builder $query): Builder
     {
-        return $query->whereHas(
-            'parent',
-            fn ($q) => $q->where('registration_status', ParentModel::STATUS_COMPLETED)
-        );
+        return $query
+            ->whereHas('parent', fn ($q) => $q->where('registration_status', ParentModel::STATUS_COMPLETED))
+            ->whereHas('enrolments', fn ($q) => $q->where('school_year', SchoolYear::current()));
     }
 
     /**
-     * Children whose family has NOT paid for the current school year — the
-     * inverse of {@see scopePaid()}. Includes last year's families after the
-     * roll-over, which is what makes them show up as removals in the sync.
+     * Children NOT paid for in the current school year: the exact inverse of
+     * {@see scopePaid()}. Includes last year's families after the roll-over,
+     * which is what makes them show up as removals in the sync.
      */
     public function scopeUnpaid(Builder $query): Builder
     {
-        return $query->whereHas(
-            'parent',
-            fn ($q) => $q->where('registration_status', '!=', ParentModel::STATUS_COMPLETED)
-        );
+        return $query->where(fn ($q) => $q
+            ->whereHas('parent', fn ($p) => $p->where('registration_status', '!=', ParentModel::STATUS_COMPLETED))
+            ->orWhereDoesntHave('enrolments', fn ($e) => $e->where('school_year', SchoolYear::current())));
     }
 }

@@ -15,8 +15,13 @@ use Stripe\HttpClient\ClientInterface;
  */
 class FakeStripeHttpClient implements ClientInterface
 {
+    /** @var array<string,mixed>|null the params of the last request, for assertions */
+    public static ?array $lastParams = null;
+
     public function request($method, $absUrl, $headers, $params, $hasFile, $apiMode = 'v1', $maxNetworkRetries = null)
     {
+        self::$lastParams = $params;
+
         // Minimal Checkout Session shape: the controller only reads ->url.
         $body = json_encode([
             'id' => 'cs_test_fake',

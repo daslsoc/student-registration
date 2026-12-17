@@ -39,7 +39,7 @@ class ChangesApiTest extends TestCase
             'paid_date' => now(),
         ]);
 
-        return Child::factory()->create(array_merge([
+        return Child::factory()->enrolledThisYear()->create(array_merge([
             'parent_id' => $parent->id,
             'allocated_dhamma_class' => 'Class C',
             'allocated_sinhala_class' => 'Class C',
