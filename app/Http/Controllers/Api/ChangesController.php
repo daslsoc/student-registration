@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Child;
+use App\Support\SchoolYear;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -21,6 +22,8 @@ use Illuminate\Http\Request;
  * known student (paid or not) — so a removal also advances the consumer's clock.
  * Pass it back as `?since=` to fetch only what changed since; with no `since`,
  * it returns the full roster and the full removed set.
+ *
+ * `school_year` is the year the roster refers to (see App\Support\SchoolYear).
  *
  * Only the fields needed to create a student and their enrollments are exposed
  * — no parent, contact, or date-of-birth data.
@@ -64,6 +67,7 @@ class ChangesController extends Controller
 
         return response()->json([
             'last_changed_at' => $lastChangedAt ? (string) $lastChangedAt : null,
+            'school_year' => SchoolYear::current(),
             'count' => $count,
             'students' => $students,
             'removed' => $removed,

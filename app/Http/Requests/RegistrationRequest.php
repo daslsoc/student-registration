@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\SchoolYear;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -56,7 +57,7 @@ class RegistrationRequest extends FormRequest
             'children.*.day_school_year' => 'required|string|in:Pre School,Kindergarten,Grade 1,Grade 2,Grade 3,Grade 4,Grade 5,Grade 6,Grade 7,Grade 8,Grade 9,Grade 10,Grade 11,Grade 12',
             'children.*.allergies' => 'nullable|string',
             'children.*.special_needs' => 'nullable|string',
-            'children.*.year_of_first_registration' => 'nullable|integer|min:1991|max:'.now()->year,
+            'children.*.year_of_first_registration' => 'nullable|integer|min:1991|max:'.SchoolYear::current(),
             'children.*.photography_allowed' => 'accepted|sometimes',
         ];
     }

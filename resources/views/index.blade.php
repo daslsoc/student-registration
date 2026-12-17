@@ -19,7 +19,7 @@
   <div class="col-md-6 mb-4">
     <h4>Update Existing Registration</h4>
     <p>
-      If you have previously registered, click the <b>Update Existing Registration</b> option to review your information and proceed with {{ date('Y') }}'s payment. You will receive a unique link via email which will give you access to update your details and then make payment. During the renewal process, we may require some additional details, so kindly ensure all data is accurate.
+      If you have previously registered, click the <b>Update Existing Registration</b> option to review your information and proceed with {{ \App\Support\SchoolYear::current() }}'s payment. You will receive a unique link via email which will give you access to update your details and then make payment. During the renewal process, we may require some additional details, so kindly ensure all data is accurate.
     </p>
     <a href="{{ route('registration.retrieve') }}" class="btn btn-primary">Update Existing Registration</a>
   </div>

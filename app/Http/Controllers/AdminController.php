@@ -8,6 +8,8 @@ use App\Models\ParentModel;
 use App\Models\Payment;
 use App\Models\PaymentOverride;
 use App\Services\ClassAllocator;
+use App\Services\EnrolmentRecorder;
+use App\Services\FamilyCsvExporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +36,7 @@ class AdminController extends Controller
         $status = $request->query('status', 'all');
         $allowed = [ParentModel::STATUS_COMPLETED, ParentModel::STATUS_PENDING];
 
-        $parents = ParentModel::with('children')
+        $parents = ParentModel::with(['children' => fn ($q) => $q->withCount('enrolments')])
             ->when(in_array($status, $allowed, true), fn ($q) => $q->where('registration_status', $status))
             ->get();
 
@@ -331,6 +333,9 @@ class AdminController extends Controller
             }
         }
 
+        // Record the enrolment after allocation, as the online flow does.
+        app(EnrolmentRecorder::class)->recordPaid($parent);
+
         return $amount;
     }
 
@@ -383,59 +388,12 @@ class AdminController extends Controller
             : config('custom.pricing.single_child'));
     }
 
-    public function exportCsv()
+    public function exportCsv(FamilyCsvExporter $exporter)
     {
-        $parents = ParentModel::with('children')->get();
-
-        $columns = [
-            'PaymentStatus', 'StudentID', 'Parent1FirstName', 'Parent1LastName', 'Parent1Email', 'Parent1Phone',
-            'Parent2FirstName', 'Parent2LastName', 'Parent2Email', 'Parent2Phone',
-            'EmergencyContact', 'EmergencyPhone', 'Relationship', 'ChildFirstName',
-            'ChildLastName', 'DOB', 'Residency', 'SchoolName', 'SchoolYear', 'Allergies',
-            'SpecialNeeds', 'AllocatedDhammaClass', 'AllocatedSinhalaClass',
-        ];
-
-        $callback = function () use ($parents, $columns) {
+        return response()->streamDownload(function () use ($exporter) {
             $file = fopen('php://output', 'w');
-            // escape: '' writes RFC 4180 CSV (PHP 8.4 deprecates the "\\" default).
-            fputcsv($file, $columns, escape: '');
-
-            foreach ($parents as $parent) {
-                // For each child in children
-                foreach ($parent->children as $child) {
-                    $row = [
-                        // Same per-year truth as the list page and Child::scopePaid().
-                        $parent->registration_status === ParentModel::STATUS_COMPLETED ? 'Paid' : 'Pending',
-                        $child->student_number,
-                        $parent->parent1_first_name,
-                        $parent->parent1_last_name,
-                        $parent->parent1_email,
-                        $parent->parent1_phone,
-                        $parent->parent2_first_name,
-                        $parent->parent2_last_name,
-                        $parent->parent2_email,
-                        $parent->parent2_phone,
-                        $parent->emergency_contact_name,
-                        $parent->emergency_contact_phone,
-                        $parent->relationship_to_family,
-                        $child->first_name,
-                        $child->last_name,
-                        $child->date_of_birth,
-                        $child->residency_status,
-                        $child->day_school_name,
-                        $child->day_school_year,
-                        $child->allergies,
-                        $child->special_needs,
-                        $child->allocated_dhamma_class,
-                        $child->allocated_sinhala_class,
-                    ];
-                    fputcsv($file, $row, escape: '');
-                }
-            }
-
+            $exporter->write($file);
             fclose($file);
-        };
-
-        return response()->streamDownload($callback, 'parents_children.csv');
+        }, 'parents_children.csv');
     }
 }

@@ -9,15 +9,94 @@ README stays focused on setup.
 > destructive queries below (year reset, deletes) should only ever run against
 > the production `parents` / `children` tables after a backup.
 
-## Annual reset (start of a new school year)
+## Year-end roll-over (start of a new school year)
 
-Marks everyone as unpaid again and clears stale payment tokens so the
-pay-again flow works. **Back up first — this touches every parent row.**
+Two commands replace the old reset. **Do not run the raw SQL reset that used
+to be here** (`UPDATE parents SET registration_status = 'pending'` and the
+token clear-outs). It is the reason for this change:
 
-```sql
-UPDATE `parents` SET `registration_status` = 'pending';
-UPDATE `parents` SET `payment_token` = NULL;
+- it took no backup, so a bad run could not be undone from the app;
+- it did not bump `updated_at`, so the attendance and tea-roster feeds never
+  saw last year's families as removed, and their rosters kept them;
+- it did not clear last year's classes;
+- it kept no history, so "years attended" could not be counted.
+
+### Once: back-fill the enrolment history
+
+Before the first roll-over, seed the years-attended history from payments and
+each child's first registration year:
+
+```bash
+php artisan enrolments:backfill --dry-run   # prints the table, writes nothing
+php artisan enrolments:backfill             # writes it
 ```
+
+For each child (removed ones included) it writes:
+
+- an **actual** row for the current school year if the family is paid now;
+- an **actual** row for each earlier year with a payment, from first registration;
+- an **estimated** row for every other year from first registration to last year
+  (the school's decision: families paid every year once registered).
+
+Existing actual rows are never changed, and running it again writes nothing new.
+
+### Each year: start the new school year
+
+```bash
+php artisan school:start-year 2027 --dry-run   # the plan and counts, no backup, no change
+php artisan school:start-year 2027             # asks to confirm, backs up, then resets
+```
+
+The year must be the one after the current year, and the command refuses to run
+until `enrolments:backfill` has written rows for the current year. With
+`--force` it skips the confirmation (for scripted runs).
+
+What a real run does, in order:
+
+1. Refuses unless the year is current + 1 and history exists for the current year.
+2. Prints the plan: families to reset, allocations to clear, and the rows kept.
+3. Asks to confirm (unless `--force`). Declining backs up nothing and changes nothing.
+4. **Backs up first.** If any backup step fails, or a file is missing or empty,
+   it stops and changes nothing.
+5. In one transaction: every family goes to `pending` with its payment, update
+   and expiry tokens cleared; every non-removed child's class allocations are
+   cleared; `updated_at` is set on both, so the feeds report the removals; the
+   school year is stored as the new year.
+6. Prints a summary. Tea-roster and student-attendance pick the reset up at their
+   next sync.
+
+`enrolments` and `payments` are never changed by a roll-over.
+
+### Where the backups go
+
+`storage/app/year-end/<year being ended>/`, for example `storage/app/year-end/2026/`:
+
+- `<database>-<YYYYmmdd-HHMMSS>.sql`: a `mysqldump` of `parents`, `children`,
+  `payments`, `payment_overrides` (if present), `enrolments`, `settings` and
+  `student_number_trackers`;
+- `families-<YYYYmmdd-HHMMSS>.csv`: the same file as **Export CSV** in the admin.
+
+The directory is 0700 and the files are 0600. Both are personal data (children's
+medical details included), and `storage/` is not web-served. Make sure the
+directory is in your off-site backup; this command does not copy it anywhere.
+The `mysqldump` binary comes from `MYSQLDUMP_PATH` in `.env` (default `mysqldump`).
+
+### Restoring from the SQL dump
+
+The dump contains only the tables listed above, and it drops and recreates
+them. Restore it while the app is not in use:
+
+```bash
+php artisan down
+mysql -u <user> -p <database> < storage/app/year-end/2026/<database>-<stamp>.sql
+php artisan up
+```
+
+After a restore, `parents`, `children`, `payments` and `enrolments` are exactly as
+they were when the backup was taken. Anything entered after that moment is lost,
+and the school year goes back to the one stored in the backup. Check
+`php artisan tinker` → `App\Support\SchoolYear::current()` afterwards. The
+CSV is for reading and for the school's records, not for restoring.
 
 ## Counts & payment reconciliation
 

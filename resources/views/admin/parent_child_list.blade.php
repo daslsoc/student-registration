@@ -30,6 +30,7 @@
                 <th>Status</th>
                 <th>Student</th>
                 <th>Allocated class</th>
+                <th>Years attended</th>
                 <th>Child details</th>
                 <th>Parent(s)</th>
                 <th>Emergency contact</th>
@@ -54,6 +55,7 @@
                             Dhamma: {{ $child->allocated_dhamma_class ?? '—' }}<br>
                             Sinhala: {{ $child->allocated_sinhala_class ?? '—' }}
                         </td>
+                        <td class="small text-center">{{ $child->yearsAttended() }}</td>
                         <td class="small">
                             DOB: {{ $child->date_of_birth }}<br>
                             Residency: {{ $child->residency_status }}<br>

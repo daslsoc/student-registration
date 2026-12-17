@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -19,7 +21,7 @@ use Illuminate\Support\Facades\Log;
  */
 class Child extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'children';
 
@@ -68,6 +70,25 @@ class Child extends Model
         return $this->belongsTo(ParentModel::class, 'parent_id');
     }
 
+    /**
+     * The school years this child was enrolled and paid for. Never reset.
+     *
+     * @return HasMany
+     */
+    public function enrolments()
+    {
+        return $this->hasMany(Enrolment::class);
+    }
+
+    /**
+     * Years attended = number of enrolment rows, estimated years included.
+     * Lists that load `enrolments_count` (withCount) avoid a query per child.
+     */
+    public function yearsAttended(): int
+    {
+        return $this->enrolments_count ?? $this->enrolments()->count();
+    }
+
     public function age()
     {
         return Carbon::parse($this->attributes['date_of_birth'])->age;
@@ -76,7 +97,7 @@ class Child extends Model
     /**
      * Children whose family has paid for the CURRENT school year.
      *
-     * Families pay every year. The annual reset (docs/operations.md) flips
+     * Families pay every year. The roll-over (school:start-year, see docs/operations.md) flips
      * `parents.registration_status` back to `pending` but deliberately KEEPS
      * payment history, so a "has any payment with a paid_date" test would count
      * last year's payers as paid forever — putting non-returning students on the
@@ -94,7 +115,7 @@ class Child extends Model
     /**
      * Children whose family has NOT paid for the current school year — the
      * inverse of {@see scopePaid()}. Includes last year's families after the
-     * annual reset, which is what makes them show up as removals in the sync.
+     * roll-over, which is what makes them show up as removals in the sync.
      */
     public function scopeUnpaid(Builder $query): Builder
     {
