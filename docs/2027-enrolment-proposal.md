@@ -1,6 +1,7 @@
-# 2027 enrolment: re-enrol + tea-roster availability (PROPOSAL, not built)
+# 2027 enrolment: re-enrol + tea-roster availability
 
-Status: draft for decision, 2026-11-30. Pre-2027 findings verified in code 2026-11-30. Covers student-registration (REG) and
+Status: **built 2026-12-18, not yet deployed** (REG branch `fix/per-child-paid`, TR branch `fix/2027-roster`).
+Drafted 2026-11-30. Pre-2027 findings verified in code 2026-11-30. Covers student-registration (REG) and
 tea-roster (TR); student-attendance (ATT) needs no changes.
 
 ## Goals
@@ -146,24 +147,39 @@ on TR so REG's confirmation page can show "you're rostered on 14 March".
 
 ## Fix before opening 2027 (found in review)
 
-| App | Issue | Why it matters for 2027 |
-|---|---|---|
-| REG | `redirect('registration.retrieve')` (RegistrationController ~310, ~329): an expired link goes to a 404 | Every returning parent goes through this path |
-| REG | Annual reset SQL doesn't bump `updated_at` | ATT and TR never see last year's families as removed |
-| REG | A completed family can add children via update with no payment and no class | Free enrolments; null classes in attendance |
-| REG | No Stripe webhook or verification; each new checkout overwrites `payment_token` | A parent who pays and closes the tab stays "pending" |
-| REG | `student_number` has no unique index and assignment has no lock | Duplicates when many re-enrol on opening night |
-| REG | The attendance token can read parent contacts | Scope tokens per consumer before adding endpoints |
-| REG | `/registration/retrieve` says whether an email is registered | Email enumeration |
-| TR | `rostersDoneInYear` counts future allocations as "done" | Fairness / exemption is wrong once early allocations exist |
-| TR | `approve()` can fail on a duplicate `household_ref` | Breaks re-approval after reset |
-| REG | `MINIMUM_CHILD_AGE` unset → age rule silently becomes "born before today" | Minimum age not enforced; check prod `.env` |
-| REG | `handleSuccess` has no transaction: double request → two Payment rows, double emails | Duplicate payments in reports |
-| REG | Success URL is the only proof of payment (no Stripe verification) | Anyone holding a success URL can mark a family paid |
-| REG | CSV import sets student numbers without advancing the tracker | Later registrations can reuse imported numbers |
-| TR | `rostersDoneInYear` counts future allocations (no-shows excluded); docs say "completed" | Allocated-in-May family drops out of campaigns and the random top-up |
-| REG | `.env` / `.env.dusk` `ORIENTATION_DAY="7 February 2026"` (shown on success page) | Wrong date for 2027 |
-| TR | Closed-dates placeholder text uses 2026 dates | Cosmetic |
+| App | Issue | Why it matters for 2027 | Status |
+|---|---|---|---|
+| REG | `redirect('registration.retrieve')` (RegistrationController ~310, ~329): an expired link goes to a 404 | Every returning parent goes through this path | Fixed earlier (uses `route()`) |
+| REG | Annual reset SQL doesn't bump `updated_at` | ATT and TR never see last year's families as removed | Fixed: `school:start-year` bumps it |
+| REG | A completed family can add children via update with no payment and no class | Free enrolments; null classes in attendance | Fixed a14c554: pays the difference |
+| REG | No Stripe webhook or verification; each new checkout overwrites `payment_token` | A parent who pays and closes the tab stays "pending" | Fixed ca68e08: signed webhook + verification |
+| REG | `student_number` has no unique index and assignment has no lock | Duplicates when many re-enrol on opening night | Fixed a14c554: unique index + lock |
+| REG | The attendance token can read parent contacts | Scope tokens per consumer before adding endpoints | Fixed 3272c4e |
+| REG | `/registration/retrieve` says whether an email is registered | Email enumeration | Fixed 3272c4e |
+| TR | `rostersDoneInYear` counts future allocations as "done" | Fairness / exemption is wrong once early allocations exist | Fixed TR 746b341 |
+| TR | `approve()` can fail on a duplicate `household_ref` | Breaks re-approval after reset | Fixed TR 6b72808 (+ OPS-85) |
+| REG | `MINIMUM_CHILD_AGE` unset → age rule silently becomes "born before today" | Minimum age not enforced; check prod `.env` | Prod `.env` has 4; age is now asked directly |
+| REG | `handleSuccess` has no transaction: double request → two Payment rows, double emails | Duplicate payments in reports | Fixed ca68e08: locked, recorded once |
+| REG | Success URL is the only proof of payment (no Stripe verification) | Anyone holding a success URL can mark a family paid | Fixed ca68e08 |
+| REG | CSV import sets student numbers without advancing the tracker | Later registrations can reuse imported numbers | Fixed a14c554 |
+| TR | `rostersDoneInYear` counts future allocations (no-shows excluded); docs say "completed" | Allocated-in-May family drops out of campaigns and the random top-up | Fixed TR 746b341 |
+| REG | `.env` / `.env.dusk` `ORIENTATION_DAY="7 February 2026"` (shown on success page) | Wrong date for 2027 | Fixed 14b6718: TBD supported; set prod `.env` to TBD at deploy |
+| TR | Closed-dates placeholder text uses 2026 dates | Cosmetic | No longer present |
+
+## Deploying (order matters)
+
+1. Fresh backup of the REG database (the date-of-birth drop can't be undone). 2 children have a
+   placeholder date of birth in prod (checked 2026-12-18): their age is left blank for an admin.
+2. TR first: upload, `php artisan migrate --force`, set `ENROLMENT_API_TOKEN` (openssl rand -hex 32)
+   and `ROSTER_MIN_AVAILABLE_DATES` (the proposal suggests 3), `optimize:clear`. Label Term 1-2
+   Saturdays with their term (Generate Saturdays form, one term at a time).
+3. REG: set `ORIENTATION_DAY="TBD"`, `TEA_ROSTER_URL`, `TEA_ROSTER_ENROLMENT_TOKEN` (same value),
+   `STRIPE_WEBHOOK_SECRET`; upload code and `public/build`; `migrate --force`; `optimize:clear`.
+   Never upload `bootstrap/cache/*.php`, never overwrite `.env`.
+4. Stripe dashboard: webhook `https://student-registration.slbvc.org/stripe/webhook`, events
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+5. ATT: footer only (branch `feat/codiphi-footer`).
+6. Check: register a test family through to the review step; `registration:sync --dry-run` in TR.
 
 ## Risks and alternatives
 
