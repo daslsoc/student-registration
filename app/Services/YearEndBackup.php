@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\YearEndBackupException;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 use Symfony\Component\Process\Process;
 use Throwable;
 
@@ -35,7 +35,7 @@ class YearEndBackup
     /**
      * @return array{sql: string, csv: string} absolute paths of the files written
      *
-     * @throws RuntimeException when either file cannot be written
+     * @throws YearEndBackupException when either file cannot be written
      */
     public function run(string $directory, string $stamp): array
     {
@@ -65,7 +65,7 @@ class YearEndBackup
         $config = config("database.connections.{$connection}");
 
         if (($config['driver'] ?? null) !== 'mysql') {
-            throw new RuntimeException('The year-end SQL backup only supports MySQL.');
+            throw new YearEndBackupException('The year-end SQL backup only supports MySQL.');
         }
 
         $tables = self::TABLES;
@@ -91,7 +91,7 @@ class YearEndBackup
         $process->run();
 
         if (! $process->isSuccessful()) {
-            throw new RuntimeException('mysqldump failed: '.trim($process->getErrorOutput()));
+            throw new YearEndBackupException('mysqldump failed: '.trim($process->getErrorOutput()));
         }
 
         chmod($path, 0600);
@@ -102,7 +102,7 @@ class YearEndBackup
         $handle = fopen($path, 'w');
 
         if ($handle === false) {
-            throw new RuntimeException("Could not open {$path} for writing.");
+            throw new YearEndBackupException("Could not open {$path} for writing.");
         }
 
         try {
