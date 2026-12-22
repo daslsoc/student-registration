@@ -1,6 +1,6 @@
 # 2027 enrolment: re-enrol + tea-roster availability
 
-Status: **built 2026-12-18, not yet deployed** (REG branch `fix/per-child-paid`, TR branch `fix/2027-roster`).
+Status: **built 2026-12-18; goes live in January 2027 after review, before the school year starts** (REG branch `fix/per-child-paid`, TR branch `fix/2027-roster`).
 Drafted 2026-11-30. Pre-2027 findings verified in code 2026-11-30. Covers student-registration (REG) and
 tea-roster (TR); student-attendance (ATT) needs no changes.
 
@@ -171,7 +171,7 @@ on TR so REG's confirmation page can show "you're rostered on 14 March".
 1. Fresh backup of the REG database (the date-of-birth drop can't be undone). 2 children have a
    placeholder date of birth in prod (checked 2026-12-18): their age is left blank for an admin.
 2. TR first: upload, `php artisan migrate --force`, set `ENROLMENT_API_TOKEN` (openssl rand -hex 32)
-   and `ROSTER_MIN_AVAILABLE_DATES` (the proposal suggests 3), `optimize:clear`. Label Term 1-2
+   (`ROSTER_MIN_AVAILABLE_DATES` defaults to 3, decided 22 Dec 2026), `optimize:clear`. Label Term 1-2
    Saturdays with their term (Generate Saturdays form, one term at a time).
 3. REG: set `ORIENTATION_DAY="TBD"`, `TEA_ROSTER_URL`, `TEA_ROSTER_ENROLMENT_TOKEN` (same value),
    `STRIPE_WEBHOOK_SECRET`; upload code and `public/build`; `migrate --force`; `optimize:clear`.
