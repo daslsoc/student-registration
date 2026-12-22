@@ -121,12 +121,15 @@ class EnrolmentHistoryTest extends TestCase
             'update_token' => 'validtoken',
             'token_expires_at' => Carbon::now()->addHours(2),
         ]);
-        $kept = Child::factory()->create(['parent_id' => $parent->id, 'student_number' => 1001]);
+        // A paid family: the child it keeps is enrolled this year, so removing
+        // the other one costs nothing and no Checkout is opened.
+        $kept = Child::factory()->enrolledThisYear()->create(['parent_id' => $parent->id, 'student_number' => 1001]);
         $removed = Child::factory()->create(['parent_id' => $parent->id, 'student_number' => 1002]);
         Enrolment::query()->create(['child_id' => $removed->id, 'school_year' => 2025, 'estimated' => false]);
 
         $this->post('/registration/update/validtoken', $this->updatePayload($parent, [$kept]))
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Your details have been updated.');
 
         $this->assertSoftDeleted('children', ['id' => $removed->id]);
         $this->assertDatabaseHas('children', ['id' => $kept->id, 'deleted_at' => null]);

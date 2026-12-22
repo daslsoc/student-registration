@@ -60,5 +60,10 @@
         <server name="SINGLE_CHILD_COST" value="100" force="true"/>
         <server name="MULTIPLE_CHILDREN_COST" value="150" force="true"/>
         <server name="WHATSAPP_JOIN_URL" value="https://example.test/whatsapp" force="true"/>
+        <!-- Never reach Stripe from a test, even with a real test key in .env:
+             tests that pay install FakeStripeHttpClient and set their own key. -->
+        <server name="STRIPE_SECRET" value="" force="true"/>
+        <server name="STRIPE_KEY" value="" force="true"/>
+        <server name="STRIPE_WEBHOOK_SECRET" value="" force="true"/>
     </php>
 </phpunit>
