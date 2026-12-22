@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Child;
 use App\Models\ParentModel;
 use App\Support\SchoolYear;
 
@@ -35,15 +36,17 @@ class FamilyCsvExporter
         $rows = 0;
 
         $year = SchoolYear::current();
-        $parents = ParentModel::with(['children' => fn ($q) => $q->withCount('enrolments')
-            ->withExists(['enrolments as enrolled_this_year' => fn ($e) => $e->where('school_year', $year)])])->get();
+        $enrolledThisYear = fn ($enrolments) => $enrolments->where('school_year', $year);
+        $children = fn ($query) => $query
+            ->withCount('enrolments')
+            ->withExists(['enrolments as enrolled_this_year' => $enrolledThisYear]);
+
+        $parents = ParentModel::with(['children' => $children])->get();
 
         foreach ($parents as $parent) {
             foreach ($parent->children as $child) {
                 $row = [
-                    // Same per-child truth as Child::scopePaid(): family paid AND child enrolled this year.
-                    $parent->registration_status !== ParentModel::STATUS_COMPLETED ? 'Pending'
-                        : ($child->enrolled_this_year ? 'Paid' : 'NotPaid'),
+                    $this->paymentStatus($parent, $child),
                     $child->student_number,
                     $parent->parent1_first_name,
                     $parent->parent1_last_name,
@@ -75,5 +78,20 @@ class FamilyCsvExporter
         }
 
         return $rows;
+    }
+
+    /**
+     * Paid, NotPaid or Pending for one child: the same per-child rule as
+     * Child::scopePaid(). A child is paid for only when the family has paid
+     * this year AND the child is enrolled this year; a child added after the
+     * family paid stays NotPaid until the difference is paid.
+     */
+    private function paymentStatus(ParentModel $parent, Child $child): string
+    {
+        if ($parent->registration_status !== ParentModel::STATUS_COMPLETED) {
+            return 'Pending';
+        }
+
+        return $child->enrolled_this_year ? 'Paid' : 'NotPaid';
     }
 }
