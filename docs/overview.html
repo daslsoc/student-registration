@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="overview-body" content="b5563d2ae491398e">
+<meta name="overview-body" content="25e4a93f1ae4bbf7">
 <title>Student Registration — Project Overview</title>
 <style>
   :root{
@@ -114,12 +114,12 @@
 <div>Live <b>student-registration.slbvc.org</b></div>
 <div>Host: DreamHost shared</div>
 <div>Data: <b>pii-high</b> (children's medical, payments)</div>
-<div class="fact" data-k="sec">Security <b>79%</b></div>
-<div class="fact" data-k="tests">Tests <b>pass</b> · coverage <b>77%</b></div>
+<div class="fact" data-k="sec">Security <b>76%</b></div>
+<div class="fact" data-k="tests">Tests <b>pass</b> · coverage <b>78%</b></div>
 <div class="fact" data-k="jira">Open Jira <b>4</b></div>
 <div class="fact" data-k="up">Uptime 30d <b>≥ 99.5%</b></div>
 <div class="fact" data-k="bak">Backups <b>OK</b></div>
-<div>Updated 2026-12-22</div>
+<div>Updated 2026-12-23</div>
 </div>
 </header>
 
@@ -186,7 +186,7 @@
 </div>
 
 <h2 class="section">Roadmap &amp; current status</h2>
-<div class="road" style="--cols:5">
+<div class="road" style="--cols:6">
 <div class="phase">
 <div class="ph">BUILT <span class="fraction" style="color:var(--green)">4/4</span></div>
 <h4>Core registration</h4>
@@ -226,6 +226,17 @@
 <li class="d">PHP 8.4 / Laravel 13</li>
 <li class="d">Localhost ports, no container_name</li>
 <li class="d">DB_TIMEZONE fix</li>
+</ul>
+</div>
+<div class="phase">
+<div class="ph">2026-12 <span class="fraction" style="color:var(--amber)">2/4</span></div>
+<h4>2027 school year</h4>
+<div class="bar"><span style="width:50%;background:var(--amber)"></span></div>
+<ul>
+<li class="d">School year roll-over to 2027 (OPS-85)</li>
+<li class="d">Stripe Checkout on allowed_payment_method_types</li>
+<li class="t">Stripe webhook + idempotent payment finalisation (OPS-86)</li>
+<li class="t">Pre-2027 fixes: pricing on update, student numbers, token scope (OPS-87)</li>
 </ul>
 </div>
 <div class="phase">
