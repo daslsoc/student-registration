@@ -168,18 +168,33 @@ on TR so REG's confirmation page can show "you're rostered on 14 March".
 
 ## Deploying (order matters)
 
-1. Fresh backup of the REG database (the date-of-birth drop can't be undone). 2 children have a
-   placeholder date of birth in prod (checked 2026-12-18): their age is left blank for an admin.
-2. TR first: upload, `php artisan migrate --force`, set `ENROLMENT_API_TOKEN` (openssl rand -hex 32)
-   (`ROSTER_MIN_AVAILABLE_DATES` defaults to 3, decided 22 Dec 2026), `optimize:clear`. Label Term 1-2
-   Saturdays with their term (Generate Saturdays form, one term at a time).
-3. REG: set `ORIENTATION_DAY="TBD"`, `TEA_ROSTER_URL`, `TEA_ROSTER_ENROLMENT_TOKEN` (same value),
-   `STRIPE_WEBHOOK_SECRET`; upload code and `public/build`; `migrate --force`; `optimize:clear`.
-   Never upload `bootstrap/cache/*.php`, never overwrite `.env`.
-4. Stripe dashboard: webhook `https://student-registration.slbvc.org/stripe/webhook`, events
-   `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
-5. ATT: footer only (branch `feat/codiphi-footer`).
-6. Check: register a test family through to the review step; `registration:sync --dry-run` in TR.
+Checked read-only on 26 Dec 2026: production REG is at main `994b383`, TR at `6d53079`. Missing in prod
+`.env` (all expected, added at go-live): REG `STRIPE_WEBHOOK_SECRET`, `TEA_ROSTER_URL`,
+`TEA_ROSTER_ENROLMENT_TOKEN`; TR `ENROLMENT_API_TOKEN`. REG `ORIENTATION_DAY` still says
+"7 February 2026". TR has **no 2027 roster dates yet**: without them the tea-roster step is skipped.
+
+1. Merge in this order: the `league/commonmark` updates (REG #65, ATT #59, TR #60), then TR #59,
+   REG #64, ATT #56. Re-run checks on each feature PR after the updates are on main.
+2. Fresh backup of the REG database (the date-of-birth drop can't be undone). 2 children have a
+   placeholder date of birth in prod: their age is left blank for an admin to fill in.
+3. **TR:** upload, `php artisan migrate --force`, add `ENROLMENT_API_TOKEN` (`openssl rand -hex 32`),
+   `php artisan optimize:clear`. `ROSTER_MIN_AVAILABLE_DATES` needs no setting (default 3).
+4. **TR roster dates for 2027** (Roster dates → Generate Saturdays, once per term), from the ACT
+   public-school terms (Term 1: 1 Feb–9 Apr, Term 2: 28 Apr–2 Jul):
+   - Term 1: from 2027-02-06 to 2027-04-03, term 1
+   - Term 2: from 2027-05-01 to 2027-06-26, term 2
+   Then close any Saturday the school doesn't meet (Easter Saturday is 27 March 2027), as in 2026.
+5. **REG:** set `ORIENTATION_DAY="TBD"` (or the date once known), `TEA_ROSTER_URL=https://school-tea-roster.slbvc.org`,
+   `TEA_ROSTER_ENROLMENT_TOKEN` (the same value as step 3); upload code and `public/build`;
+   `php artisan migrate --force`; `php artisan optimize:clear`. Never upload `bootstrap/cache/*.php`,
+   never overwrite `.env`.
+6. **Stripe dashboard** (at go-live, not before, or Stripe reports failed deliveries): add a webhook
+   for `https://student-registration.slbvc.org/stripe/webhook` with events
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded`; put its signing
+   secret in REG `STRIPE_WEBHOOK_SECRET`, then `optimize:clear`.
+7. **ATT:** footer only (#56): upload the views and `public/images/codiphi-logo.png`.
+8. Check: open `/registration` and walk a test family to the review step (don't pay); in TR run
+   `php artisan registration:sync --dry-run`.
 
 ## Risks and alternatives
 
