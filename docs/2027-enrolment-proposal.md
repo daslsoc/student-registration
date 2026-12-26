@@ -179,11 +179,12 @@ Checked read-only on 26 Dec 2026: production REG is at main `994b383`, TR at `6d
    placeholder date of birth in prod: their age is left blank for an admin to fill in.
 3. **TR:** upload, `php artisan migrate --force`, add `ENROLMENT_API_TOKEN` (`openssl rand -hex 32`),
    `php artisan optimize:clear`. `ROSTER_MIN_AVAILABLE_DATES` needs no setting (default 3).
-4. **TR roster dates for 2027** (Roster dates → Generate Saturdays, once per term), from the ACT
-   public-school terms (Term 1: 1 Feb–9 Apr, Term 2: 28 Apr–2 Jul):
-   - Term 1: from 2027-02-06 to 2027-04-03, term 1
-   - Term 2: from 2027-05-01 to 2027-06-26, term 2
-   Then close any Saturday the school doesn't meet (Easter Saturday is 27 March 2027), as in 2026.
+4. **TR roster dates for 2027** (Roster dates → Generate Saturdays, once per term; both dates are
+   included). The school's own Saturdays, confirmed 26 Dec 2026:
+   - Term 1: from 2027-02-13 to 2027-04-10, term 1
+   - Term 2: from 2027-05-01 to 2027-07-03, term 2
+   Then close Easter Saturday, 27 March 2027 (the school is off), as in 2026. That leaves 8 open
+   Saturdays in Term 1 and 10 in Term 2.
 5. **REG:** set `ORIENTATION_DAY="TBD"` (or the date once known), `TEA_ROSTER_URL=https://school-tea-roster.slbvc.org`,
    `TEA_ROSTER_ENROLMENT_TOKEN` (the same value as step 3); upload code and `public/build`;
    `php artisan migrate --force`; `php artisan optimize:clear`. Never upload `bootstrap/cache/*.php`,
