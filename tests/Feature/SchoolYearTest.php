@@ -108,7 +108,7 @@ class SchoolYearTest extends TestCase
                 'first_name' => 'Kid',
                 'last_name' => 'Jayamanne',
                 'gender' => 'Male',
-                'date_of_birth' => '2015-05-05',
+                'age_at_april' => 12,
                 'residency_status' => 'Citizen',
                 'day_school_name' => 'XYZ School',
                 'day_school_year' => 'Grade 2',

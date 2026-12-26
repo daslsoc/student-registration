@@ -2,7 +2,8 @@
 
 namespace App\Models;
 
-use Carbon\Carbon;
+use App\Support\GradeLevels;
+use App\Support\SchoolYear;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,10 +31,12 @@ class Child extends Model
         'first_name',
         'last_name',
         'gender',
-        'date_of_birth',
+        'age_at_april',
+        'age_reference_year',
         'residency_status',
         'day_school_name',
         'day_school_year',
+        'grade_confirmed_year',
         'allergies',
         'special_needs',
         'allocated_dhamma_class',
@@ -41,6 +44,12 @@ class Child extends Model
         'student_number',
         'year_of_first_registration',
         'photography_allowed',
+    ];
+
+    protected $casts = [
+        'age_at_april' => 'integer',
+        'age_reference_year' => 'integer',
+        'grade_confirmed_year' => 'integer',
     ];
 
     /**
@@ -89,39 +98,66 @@ class Child extends Model
         return $this->enrolments_count ?? $this->enrolments()->count();
     }
 
-    public function age()
+    /**
+     * Age on 30 April of $schoolYear (default: the current school year),
+     * projected from the stored age and the year it was given for. Null when
+     * no age is on file.
+     */
+    public function ageAtApril(?int $schoolYear = null): ?int
     {
-        return Carbon::parse($this->attributes['date_of_birth'])->age;
+        if ($this->age_at_april === null || $this->age_reference_year === null) {
+            return null;
+        }
+
+        return $this->age_at_april + (($schoolYear ?? SchoolYear::current()) - $this->age_reference_year);
     }
 
     /**
-     * Children whose family has paid for the CURRENT school year.
+     * Children paid for in the CURRENT school year: the family has paid this
+     * year AND the child has this year's enrolment row.
      *
-     * Families pay every year. The roll-over (school:start-year, see docs/operations.md) flips
-     * `parents.registration_status` back to `pending` but deliberately KEEPS
-     * payment history, so a "has any payment with a paid_date" test would count
-     * last year's payers as paid forever — putting non-returning students on the
-     * allocation worklist and keeping them on the attendance roster. The
-     * registration status is the per-year truth, so scope on that.
+     * Families pay every year. The roll-over (school:start-year, see
+     * docs/operations.md) flips `parents.registration_status` back to
+     * `pending` but keeps payment history, so the status is the per-year truth
+     * for the family. The enrolment row is the per-child truth: it is written
+     * only when a payment (or a $0 top-up, or an admin mark-paid) settles that
+     * child (App\Services\EnrolmentRecorder). A child added to a paid family
+     * afterwards, by the update form or directly in the database, therefore
+     * stays unpaid until the difference is settled; in 2026 seven children got
+     * onto the roster that way.
      */
     public function scopePaid(Builder $query): Builder
     {
-        return $query->whereHas(
-            'parent',
-            fn ($q) => $q->where('registration_status', ParentModel::STATUS_COMPLETED)
-        );
+        return $query
+            ->whereHas('parent', fn ($q) => $q->where('registration_status', ParentModel::STATUS_COMPLETED))
+            ->whereHas('enrolments', fn ($q) => $q->where('school_year', SchoolYear::current()));
     }
 
     /**
-     * Children whose family has NOT paid for the current school year — the
-     * inverse of {@see scopePaid()}. Includes last year's families after the
-     * roll-over, which is what makes them show up as removals in the sync.
+     * Children NOT paid for in the current school year: the exact inverse of
+     * {@see scopePaid()}. Includes last year's families after the roll-over,
+     * which is what makes them show up as removals in the sync.
      */
     public function scopeUnpaid(Builder $query): Builder
     {
-        return $query->whereHas(
-            'parent',
-            fn ($q) => $q->where('registration_status', '!=', ParentModel::STATUS_COMPLETED)
-        );
+        return $query->where(fn ($q) => $q
+            ->whereHas('parent', fn ($p) => $p->where('registration_status', '!=', ParentModel::STATUS_COMPLETED))
+            ->orWhereDoesntHave('enrolments', fn ($e) => $e->where('school_year', SchoolYear::current())));
+    }
+
+    /**
+     * The grade to suggest on the form: the grade on file moved up one grade
+     * per school year since it was last confirmed (re-enrolment), or as it is.
+     */
+    public function suggestedGrade(?int $schoolYear = null): ?string
+    {
+        $schoolYear ??= SchoolYear::current();
+        $confirmed = $this->grade_confirmed_year;
+
+        if ($confirmed === null || $confirmed >= $schoolYear) {
+            return $this->day_school_year;
+        }
+
+        return GradeLevels::advance($this->day_school_year, $schoolYear - $confirmed);
     }
 }

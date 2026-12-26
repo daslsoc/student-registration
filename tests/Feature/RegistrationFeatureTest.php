@@ -7,9 +7,9 @@ use App\Models\ParentModel;
 use App\Models\StudentNumberTracker;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Str;
 use Stripe\ApiRequestor;
 use Tests\Support\FakeStripeHttpClient;
+use Tests\Support\PaysWithStripe;
 use Tests\TestCase;
 
 /**
@@ -23,6 +23,7 @@ use Tests\TestCase;
  */
 class RegistrationFeatureTest extends TestCase
 {
+    use PaysWithStripe;
     use RefreshDatabase;
 
     /**
@@ -68,7 +69,7 @@ class RegistrationFeatureTest extends TestCase
                     'first_name' => 'ChildOne',
                     'last_name' => 'Doe',
                     'gender' => 'Female',
-                    'date_of_birth' => '2010-01-01',
+                    'age_at_april' => 17,
                     'residency_status' => 'Citizen',
                     'day_school_name' => 'ABC School',
                     'day_school_year' => 'Grade 5',
@@ -121,7 +122,7 @@ class RegistrationFeatureTest extends TestCase
                     'first_name' => 'KidOne',
                     'last_name' => 'Smith',
                     'gender' => 'Male',
-                    'date_of_birth' => '2012-02-02',
+                    'age_at_april' => 15,
                     'residency_status' => 'Citizen',
                     'day_school_name' => 'XYZ School',
                     'day_school_year' => 'Grade 3',
@@ -132,7 +133,7 @@ class RegistrationFeatureTest extends TestCase
                     'first_name' => 'KidTwo',
                     'last_name' => 'Smith',
                     'gender' => 'Female',
-                    'date_of_birth' => '2014-03-03',
+                    'age_at_april' => 13,
                     'residency_status' => 'Permanent Resident',
                     'day_school_name' => 'XYZ School',
                     'day_school_year' => 'Grade 1',
@@ -159,12 +160,9 @@ class RegistrationFeatureTest extends TestCase
         // Create a parent
         $parent = ParentModel::factory()->create();
 
-        // provide a random string to check later
-        $paymentToken = Str::random(32);
-        $parent->update(['payment_token' => $paymentToken]);
+        Child::factory()->create(['parent_id' => $parent->id]);
 
-        // Simulate Stripe success callback with ?amount=100
-        $response = $this->get('/registration/success/'.$parent->id.'?amount=100.00'.'&token='.$paymentToken);
+        $response = $this->payViaStripe($parent);
 
         $response->assertStatus(200);
         $this->assertDatabaseHas('payments', [
@@ -186,11 +184,9 @@ class RegistrationFeatureTest extends TestCase
         $parent = ParentModel::factory()->create();
         Child::factory()->count(2)->create(['parent_id' => $parent->id]);
 
-        $paymentToken = Str::random(32);
-        $parent->update(['payment_token' => $paymentToken]);
-
-        // Forge a tiny amount in the URL; it must be ignored.
-        $response = $this->get('/registration/success/'.$parent->id.'?amount=1&token='.$paymentToken);
+        // Stripe charges the family rate; a forged ?amount= in the URL is ignored.
+        $response = $this->payViaStripe($parent);
+        $this->get(route('registration.success', $parent).'?session_id='.FakeStripeHttpClient::SESSION_ID.'&amount=1')->assertOk();
 
         $response->assertStatus(200);
         $this->assertDatabaseHas('payments', [
@@ -229,7 +225,7 @@ class RegistrationFeatureTest extends TestCase
                     'first_name' => 'ChildOne',
                     'last_name' => 'Doe',
                     'gender' => 'Female',
-                    'date_of_birth' => '2010-01-01',
+                    'age_at_april' => 17,
                     'residency_status' => 'Citizen',
                     'day_school_name' => 'ABC School',
                     'day_school_year' => 'Grade 5',
@@ -261,7 +257,7 @@ class RegistrationFeatureTest extends TestCase
                     'first_name' => 'IncompleteChild',
                     'last_name' => 'NoParentData',
                     'gender' => 'Male',
-                    'date_of_birth' => '2010-01-01',
+                    'age_at_april' => 17,
                     'residency_status' => 'Citizen',
                     'day_school_name' => 'Test School',
                     'day_school_year' => 3,

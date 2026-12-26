@@ -10,6 +10,8 @@ use App\Models\PaymentOverride;
 use App\Services\ClassAllocator;
 use App\Services\EnrolmentRecorder;
 use App\Services\FamilyCsvExporter;
+use App\Services\RegistrationFee;
+use App\Support\SchoolYear;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +38,9 @@ class AdminController extends Controller
         $status = $request->query('status', 'all');
         $allowed = [ParentModel::STATUS_COMPLETED, ParentModel::STATUS_PENDING];
 
-        $parents = ParentModel::with(['children' => fn ($q) => $q->withCount('enrolments')])
+        $year = SchoolYear::current();
+        $parents = ParentModel::with(['children' => fn ($q) => $q->withCount('enrolments')
+            ->withExists(['enrolments as enrolled_this_year' => fn ($e) => $e->where('school_year', $year)])])
             ->when(in_array($status, $allowed, true), fn ($q) => $q->where('registration_status', $status))
             ->get();
 
@@ -251,7 +255,7 @@ class AdminController extends Controller
      * Reverting voids the payments and returns the family to pending. All of it
      * runs in one transaction.
      */
-    public function storePaymentOverride(Request $request, ClassAllocator $allocator)
+    public function storePaymentOverride(Request $request)
     {
         $validated = $request->validate([
             'parent_id' => ['required', 'integer', 'exists:parents,id'],
@@ -269,9 +273,9 @@ class AdminController extends Controller
         $previousStatus = $parent->registration_status;
         $markPaid = $validated['action'] === PaymentOverride::ACTION_MARKED_PAID;
 
-        DB::transaction(function () use ($parent, $validated, $markPaid, $allocator, $previousStatus) {
+        DB::transaction(function () use ($parent, $validated, $markPaid, $previousStatus) {
             $amount = $markPaid
-                ? $this->applyMarkPaid($parent, $validated, $allocator)
+                ? $this->applyMarkPaid($parent, $validated)
                 : $this->applyRevert($parent);
 
             PaymentOverride::create([
@@ -300,64 +304,55 @@ class AdminController extends Controller
     }
 
     /**
-     * Mark paid: record a cash/eftpos/waived Payment, complete the
-     * registration and allocate the children. Returns the amount recorded.
+     * Mark paid: record a cash/eftpos/waived Payment for the current school
+     * year, complete the registration and enrol the children not yet enrolled
+     * this year. Returns the amount recorded.
      */
-    private function applyMarkPaid(ParentModel $parent, array $validated, ClassAllocator $allocator): mixed
+    private function applyMarkPaid(ParentModel $parent, array $validated): mixed
     {
         // A waived fee completes the registration at $0; cash/eftpos use the
-        // entered amount or fall back to the standard fee.
+        // entered amount or fall back to what the family owes now (the full
+        // fee, or the difference for children added after paying).
         $amount = $validated['amount']
             ?? ($validated['method'] === PaymentOverride::METHOD_WAIVED
                 ? 0
-                : $this->priceForChildCount($parent->children->count()));
+                : app(RegistrationFee::class)->dueFor($parent));
 
         Payment::create([
             'parent_id' => $parent->id,
             'amount_paid' => $amount,
             'paid_date' => now(),
             'method' => $validated['method'],
+            'school_year' => SchoolYear::current(),
         ]);
 
         $parent->update(['registration_status' => ParentModel::STATUS_COMPLETED]);
 
-        // Allocate each child from their day-school year, like the online
-        // flow, so attendance enrols them on the next sync.
-        foreach ($parent->children as $child) {
-            $class = $allocator->classForGrade($child->day_school_year);
-            if ($class !== null) {
-                $child->update([
-                    'allocated_dhamma_class' => $class,
-                    'allocated_sinhala_class' => $class,
-                ]);
-            }
-        }
-
-        // Record the enrolment after allocation, as the online flow does.
-        app(EnrolmentRecorder::class)->recordPaid($parent);
+        // Allocate and enrol, as the online flow does, so attendance picks the
+        // children up on the next sync.
+        app(EnrolmentRecorder::class)->enrolUnpaidChildren($parent);
 
         return $amount;
     }
 
     /**
-     * Revert: void the recorded payments, return the family to pending and
-     * clear the allocations. Returns null (no amount on a revert).
+     * Revert: void this school year's payments and enrolments, return the
+     * family to pending and clear the allocations. Earlier years are history
+     * and stay. Returns null (no amount on a revert).
      */
     private function applyRevert(ParentModel $parent): null
     {
-        $parent->payments()->delete();
+        $parent->payments()->where('school_year', SchoolYear::current())->delete();
+        app(EnrolmentRecorder::class)->unenrol($parent);
         $parent->update(['registration_status' => ParentModel::STATUS_PENDING]);
 
-        // Clear allocations so the children drop off the attendance roster on
-        // the next sync (they're no longer paid). $child->update bumps
-        // updated_at, which the integration delta uses to surface the removal.
+        // Clear allocations and bump updated_at so the children drop off the
+        // attendance roster on the next sync (the feed's delta is updated_at).
         foreach ($parent->children as $child) {
-            if ($child->allocated_dhamma_class !== null || $child->allocated_sinhala_class !== null) {
-                $child->update([
-                    'allocated_dhamma_class' => null,
-                    'allocated_sinhala_class' => null,
-                ]);
-            }
+            $child->fill([
+                'allocated_dhamma_class' => null,
+                'allocated_sinhala_class' => null,
+            ])->touch();
         }
 
         return null;
@@ -375,17 +370,6 @@ class AdminController extends Controller
         }
 
         return "Recorded {$method} payment for {$name} — registration completed.";
-    }
-
-    /**
-     * The registration fee for a given number of children (same rule as the
-     * online checkout). Pricing lives in config/custom.php.
-     */
-    private function priceForChildCount(int $childCount): float
-    {
-        return (float) ($childCount > 1
-            ? config('custom.pricing.multiple_children')
-            : config('custom.pricing.single_child'));
     }
 
     public function exportCsv(FamilyCsvExporter $exporter)

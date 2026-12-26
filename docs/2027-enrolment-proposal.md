@@ -1,6 +1,7 @@
-# 2027 enrolment: re-enrol + tea-roster availability (PROPOSAL, not built)
+# 2027 enrolment: re-enrol + tea-roster availability
 
-Status: draft for decision, 2026-11-30. Pre-2027 findings verified in code 2026-11-30. Covers student-registration (REG) and
+Status: **built 2026-12-18; goes live in January 2027 after review, before the school year starts** (REG branch `fix/per-child-paid`, TR branch `fix/2027-roster`).
+Drafted 2026-11-30. Pre-2027 findings verified in code 2026-11-30. Covers student-registration (REG) and
 tea-roster (TR); student-attendance (ATT) needs no changes.
 
 ## Goals
@@ -146,24 +147,55 @@ on TR so REG's confirmation page can show "you're rostered on 14 March".
 
 ## Fix before opening 2027 (found in review)
 
-| App | Issue | Why it matters for 2027 |
-|---|---|---|
-| REG | `redirect('registration.retrieve')` (RegistrationController ~310, ~329): an expired link goes to a 404 | Every returning parent goes through this path |
-| REG | Annual reset SQL doesn't bump `updated_at` | ATT and TR never see last year's families as removed |
-| REG | A completed family can add children via update with no payment and no class | Free enrolments; null classes in attendance |
-| REG | No Stripe webhook or verification; each new checkout overwrites `payment_token` | A parent who pays and closes the tab stays "pending" |
-| REG | `student_number` has no unique index and assignment has no lock | Duplicates when many re-enrol on opening night |
-| REG | The attendance token can read parent contacts | Scope tokens per consumer before adding endpoints |
-| REG | `/registration/retrieve` says whether an email is registered | Email enumeration |
-| TR | `rostersDoneInYear` counts future allocations as "done" | Fairness / exemption is wrong once early allocations exist |
-| TR | `approve()` can fail on a duplicate `household_ref` | Breaks re-approval after reset |
-| REG | `MINIMUM_CHILD_AGE` unset → age rule silently becomes "born before today" | Minimum age not enforced; check prod `.env` |
-| REG | `handleSuccess` has no transaction: double request → two Payment rows, double emails | Duplicate payments in reports |
-| REG | Success URL is the only proof of payment (no Stripe verification) | Anyone holding a success URL can mark a family paid |
-| REG | CSV import sets student numbers without advancing the tracker | Later registrations can reuse imported numbers |
-| TR | `rostersDoneInYear` counts future allocations (no-shows excluded); docs say "completed" | Allocated-in-May family drops out of campaigns and the random top-up |
-| REG | `.env` / `.env.dusk` `ORIENTATION_DAY="7 February 2026"` (shown on success page) | Wrong date for 2027 |
-| TR | Closed-dates placeholder text uses 2026 dates | Cosmetic |
+| App | Issue | Why it matters for 2027 | Status |
+|---|---|---|---|
+| REG | `redirect('registration.retrieve')` (RegistrationController ~310, ~329): an expired link goes to a 404 | Every returning parent goes through this path | Fixed earlier (uses `route()`) |
+| REG | Annual reset SQL doesn't bump `updated_at` | ATT and TR never see last year's families as removed | Fixed: `school:start-year` bumps it |
+| REG | A completed family can add children via update with no payment and no class | Free enrolments; null classes in attendance | Fixed a14c554: pays the difference |
+| REG | No Stripe webhook or verification; each new checkout overwrites `payment_token` | A parent who pays and closes the tab stays "pending" | Fixed ca68e08: signed webhook + verification |
+| REG | `student_number` has no unique index and assignment has no lock | Duplicates when many re-enrol on opening night | Fixed a14c554: unique index + lock |
+| REG | The attendance token can read parent contacts | Scope tokens per consumer before adding endpoints | Fixed 3272c4e |
+| REG | `/registration/retrieve` says whether an email is registered | Email enumeration | Fixed 3272c4e |
+| TR | `rostersDoneInYear` counts future allocations as "done" | Fairness / exemption is wrong once early allocations exist | Fixed TR 746b341 |
+| TR | `approve()` can fail on a duplicate `household_ref` | Breaks re-approval after reset | Fixed TR 6b72808 (+ OPS-85) |
+| REG | `MINIMUM_CHILD_AGE` unset → age rule silently becomes "born before today" | Minimum age not enforced; check prod `.env` | Prod `.env` has 4; age is now asked directly |
+| REG | `handleSuccess` has no transaction: double request → two Payment rows, double emails | Duplicate payments in reports | Fixed ca68e08: locked, recorded once |
+| REG | Success URL is the only proof of payment (no Stripe verification) | Anyone holding a success URL can mark a family paid | Fixed ca68e08 |
+| REG | CSV import sets student numbers without advancing the tracker | Later registrations can reuse imported numbers | Fixed a14c554 |
+| TR | `rostersDoneInYear` counts future allocations (no-shows excluded); docs say "completed" | Allocated-in-May family drops out of campaigns and the random top-up | Fixed TR 746b341 |
+| REG | `.env` / `.env.dusk` `ORIENTATION_DAY="7 February 2026"` (shown on success page) | Wrong date for 2027 | Fixed 14b6718: TBD supported; set prod `.env` to TBD at deploy |
+| TR | Closed-dates placeholder text uses 2026 dates | Cosmetic | No longer present |
+
+## Deploying (order matters)
+
+Checked read-only on 26 Dec 2026: production REG is at main `994b383`, TR at `6d53079`. Missing in prod
+`.env` (all expected, added at go-live): REG `STRIPE_WEBHOOK_SECRET`, `TEA_ROSTER_URL`,
+`TEA_ROSTER_ENROLMENT_TOKEN`; TR `ENROLMENT_API_TOKEN`. REG `ORIENTATION_DAY` still says
+"7 February 2026". TR has **no 2027 roster dates yet**: without them the tea-roster step is skipped.
+
+1. Merge in this order: the `league/commonmark` updates (REG #65, ATT #59, TR #60), then TR #59,
+   REG #64, ATT #56. Re-run checks on each feature PR after the updates are on main.
+2. Fresh backup of the REG database (the date-of-birth drop can't be undone). 2 children have a
+   placeholder date of birth in prod: their age is left blank for an admin to fill in.
+3. **TR:** upload, `php artisan migrate --force`, add `ENROLMENT_API_TOKEN` (`openssl rand -hex 32`),
+   `php artisan optimize:clear`. `ROSTER_MIN_AVAILABLE_DATES` needs no setting (default 3).
+4. **TR roster dates for 2027** (Roster dates → Generate Saturdays, once per term; both dates are
+   included). The school's own Saturdays, confirmed 26 Dec 2026:
+   - Term 1: from 2027-02-13 to 2027-04-10, term 1
+   - Term 2: from 2027-05-01 to 2027-07-03, term 2
+   Then close Easter Saturday, 27 March 2027 (the school is off), as in 2026. That leaves 8 open
+   Saturdays in Term 1 and 10 in Term 2.
+5. **REG:** set `ORIENTATION_DAY="TBD"` (or the date once known), `TEA_ROSTER_URL=https://school-tea-roster.slbvc.org`,
+   `TEA_ROSTER_ENROLMENT_TOKEN` (the same value as step 3); upload code and `public/build`;
+   `php artisan migrate --force`; `php artisan optimize:clear`. Never upload `bootstrap/cache/*.php`,
+   never overwrite `.env`.
+6. **Stripe dashboard** (at go-live, not before, or Stripe reports failed deliveries): add a webhook
+   for `https://student-registration.slbvc.org/stripe/webhook` with events
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded`; put its signing
+   secret in REG `STRIPE_WEBHOOK_SECRET`, then `optimize:clear`.
+7. **ATT:** footer only (#56): upload the views and `public/images/codiphi-logo.png`.
+8. Check: open `/registration` and walk a test family to the review step (don't pay); in TR run
+   `php artisan registration:sync --dry-run`.
 
 ## Risks and alternatives
 

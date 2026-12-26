@@ -37,6 +37,16 @@ return [
 
     'stripe' => [
         'secret' => env('STRIPE_SECRET'),
+        // Signing secret of the /stripe/webhook endpoint (Stripe dashboard → Webhooks).
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
+    // tea-roster: Term 1-2 roster dates offered while a family enrols
+    // (App\Services\TeaRosterClient). Token = ENROLMENT_API_TOKEN over there.
+    'tea_roster' => [
+        'url' => env('TEA_ROSTER_URL'),
+        'enrolment_token' => env('TEA_ROSTER_ENROLMENT_TOKEN'),
+        'terms' => env('TEA_ROSTER_TERMS', '1,2'),
     ],
 
 ];

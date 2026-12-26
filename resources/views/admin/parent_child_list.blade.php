@@ -41,7 +41,10 @@
                 @foreach($parent->children as $child)
                     <tr>
                         <td>
-                            @if($parent->registration_status === \App\Models\ParentModel::STATUS_COMPLETED)
+                            @if($parent->registration_status === \App\Models\ParentModel::STATUS_COMPLETED && ! $child->enrolled_this_year)
+                                {{-- Added after the family paid: not on the roster until the difference is settled. --}}
+                                <span class="badge text-bg-danger" title="Added after the family paid. Not on the roster until the difference is paid (Payment override → Mark as paid).">Not paid</span>
+                            @elseif($parent->registration_status === \App\Models\ParentModel::STATUS_COMPLETED)
                                 <span class="badge text-bg-success">Completed</span>
                             @else
                                 <span class="badge text-bg-warning">Pending</span>
@@ -57,7 +60,7 @@
                         </td>
                         <td class="small text-center">{{ $child->yearsAttended() }}</td>
                         <td class="small">
-                            DOB: {{ $child->date_of_birth }}<br>
+                            Age on 30 April: {{ $child->ageAtApril() ?? '—' }}<br>
                             Residency: {{ $child->residency_status }}<br>
                             School: {{ $child->day_school_name }}<br>
                             Allergies: {{ $child->allergies ?? 'None' }}<br>
