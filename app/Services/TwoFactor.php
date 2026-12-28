@@ -135,11 +135,14 @@ final class TwoFactor
             return null;
         }
         unset($hashes[$index]);
-        $user->forceFill([
-            'two_factor_recovery_codes' => Crypt::encryptString(json_encode(array_values($hashes))),
-        ])->save();
+        // Compare-and-swap on the stored list: two requests racing with the
+        // same recovery code can't both use it.
+        $used = User::query()->whereKey($user->getKey())
+            ->where('two_factor_recovery_codes', $user->two_factor_recovery_codes)
+            ->update(['two_factor_recovery_codes' => Crypt::encryptString(json_encode(array_values($hashes)))]);
+        $user->refresh();
 
-        return 'recovery';
+        return $used === 1 ? 'recovery' : null;
     }
 
     public static function recoveryCodesLeft(User $user): int

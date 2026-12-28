@@ -7,8 +7,8 @@ use App\Support\ActivityLogger;
 use App\Support\Totp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\View\View;
 
 /**
  * /admin/two-factor: a user turns two-factor sign-in on or off for their own
@@ -17,20 +17,21 @@ use Illuminate\View\View;
  */
 class TwoFactorSettingsController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request): Response
     {
         $user = Auth::user();
         $enabled = TwoFactor::isEnabled($user);
         $secret = $enabled ? null : TwoFactor::secret($user);
 
-        return view('admin.two-factor', [
+        // The page can show the secret or the recovery codes: never cache it.
+        return response()->view('admin.two-factor', [
             'enabled' => $enabled,
             'required' => TwoFactor::isRequired($user),
             'secret' => $secret,
             'otpauth' => $secret === null ? null : Totp::otpauthUri($secret, $user->email, (string) config('app.name')),
             'recoveryLeft' => $enabled ? TwoFactor::recoveryCodesLeft($user) : 0,
             'recoveryCodes' => $request->session()->get('two_factor_recovery_codes'),
-        ]);
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function setup(): RedirectResponse

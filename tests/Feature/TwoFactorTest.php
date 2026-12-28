@@ -134,6 +134,49 @@ class TwoFactorTest extends TestCase
         $this->assertSame(5, ActivityLogEntry::where('action', 'auth.2fa.failure')->count());
     }
 
+    public function test_signing_in_again_does_not_reset_the_account_lockout(): void
+    {
+        config(['two_factor.account_max_failures' => 6]);
+        [$user, $secret] = $this->enrolled();
+
+        // Five wrong codes end the first session; one more in a fresh session
+        // reaches the account limit.
+        $this->signIn($user);
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('two-factor.challenge.verify'), ['code' => '000000']);
+        }
+        $this->signIn($user);
+        $this->post(route('two-factor.challenge.verify'), ['code' => '000000']);
+
+        // Even the right code is refused until the lockout ends.
+        $this->post(route('two-factor.challenge.verify'), ['code' => Totp::code($secret, $this->step(1))])
+            ->assertSessionHasErrors(['code' => 'Too many wrong codes for this account. Try again in 15 minutes.']);
+        $this->get(route('admin.parent_student_list'))->assertRedirect(route('two-factor.challenge'));
+
+        $this->travel(16)->minutes();
+        $this->post(route('two-factor.challenge.verify'), ['code' => Totp::code($secret, intdiv(time(), 30))])
+            ->assertRedirect(route('admin.parent_student_list'));
+    }
+
+    public function test_a_reset_while_waiting_for_the_code_sends_them_to_set_it_up_again(): void
+    {
+        [$user] = $this->enrolled();
+        $this->signIn($user);
+
+        TwoFactor::disable($user);
+        // Each real request loads the user afresh; the test app keeps it.
+        $this->app['auth']->forgetGuards();
+
+        $this->get(route('two-factor.challenge'))->assertRedirect(route('admin.parent_student_list'));
+        $this->get(route('admin.parent_student_list'))->assertRedirect(route('two-factor.settings'));
+    }
+
+    public function test_the_settings_page_is_never_cached(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('two-factor.settings'))
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    }
+
     public function test_a_recovery_code_signs_in_once(): void
     {
         [$user, , $codes] = $this->enrolled();

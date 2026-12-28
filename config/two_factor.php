@@ -22,6 +22,12 @@ return [
     // Wrong codes in a row before the half-signed-in session is ended.
     'max_attempts' => 5,
 
+    // Wrong codes per account, across sessions, before the code page refuses
+    // that account for lockout_minutes. Signing in again doesn't reset it, so
+    // someone holding the password can't keep guessing.
+    'account_max_failures' => 10,
+    'lockout_minutes' => 15,
+
     // One-use backup codes shown once at enrolment.
     'recovery_codes' => 8,
 ];
