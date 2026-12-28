@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\TwoFactor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,7 +43,9 @@ class AuthController extends Controller
         // Attempt login
         $credentials = $request->only('email', 'password');
 
-        if (Auth::attempt($credentials, $request->filled('remember'))) {
+        // "Remember me" is applied only after a two-factor code, if one is
+        // needed: a remember cookie set now would let a password alone in.
+        if (Auth::attempt($credentials)) {
             // Credentials are right, but the account may have been switched
             // off. Check after the attempt rather than folding it into the
             // credentials so we can say WHY they can't get in — they already
@@ -60,7 +63,21 @@ class AuthController extends Controller
             // If successful, regenerate session for security
             $request->session()->regenerate();
 
-            return redirect()->intended($this->landingPath(Auth::user()))
+            // OPS-11: with two-factor sign-in on, the session stays half
+            // signed in (EnsureTwoFactor allows only the code page) until a
+            // code is accepted.
+            if (TwoFactor::isEnabled(Auth::user())) {
+                $request->session()->put(TwoFactor::SESSION_PENDING, true);
+                $request->session()->put(TwoFactor::SESSION_REMEMBER, $request->filled('remember'));
+
+                return redirect()->route('two-factor.challenge');
+            }
+
+            if ($request->filled('remember')) {
+                Auth::login(Auth::user(), true);
+            }
+
+            return redirect()->intended(self::landingPath(Auth::user()))
                 ->with('status', 'You are now logged in!');
         }
 
@@ -79,7 +96,7 @@ class AuthController extends Controller
      * their role allows; the help page needs no permission, so there is always
      * an answer.
      */
-    private function landingPath(User $user): string
+    public static function landingPath(User $user): string
     {
         $pages = [
             'view_registrations' => 'admin.parent_student_list',

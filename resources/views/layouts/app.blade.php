@@ -38,7 +38,8 @@
           <a class="nav-link {{ request()->routeIs('registration.retrieve') ? 'active' : '' }}" @if(request()->routeIs('registration.retrieve')) aria-current="page" @endif href="{{route('registration.retrieve')}}">Update Existing Registration</a>
           <a class="nav-link {{ request()->routeIs('guidelines') ? 'active' : '' }}" @if(request()->routeIs('guidelines')) aria-current="page" @endif href="{{route('guidelines')}}">Guidelines</a>
           <a class="nav-link {{ request()->routeIs('help') ? 'active' : '' }}" @if(request()->routeIs('help')) aria-current="page" @endif href="{{route('help')}}">Help</a>
-          @if (Auth::check())
+          {{-- No admin menu while sign-in waits for a two-factor code (OPS-11). --}}
+          @if (Auth::check() && ! session(\App\Services\TwoFactor::SESSION_PENDING))
           <div class="nav-item dropdown">
             <button type="button" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
               Admin
@@ -78,6 +79,7 @@
               @endcan
               @endcanany
               <div class="dropdown-divider"></div>
+              <a class="dropdown-item" href="{{route('two-factor.settings')}}">Two-factor sign-in</a>
               <a class="dropdown-item" href="{{route('admin.help')}}">Help &amp; Guide</a>
             </div>
           </div>

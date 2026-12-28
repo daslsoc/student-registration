@@ -6,10 +6,13 @@ use App\Http\Controllers\Admin\UserAdminController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RegistrationController;
+use App\Http\Controllers\TwoFactorSettingsController;
+use App\Http\Middleware\EnsureTwoFactor;
 use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -33,7 +36,16 @@ Route::post('/registration/update/{token}', [RegistrationController::class, 'han
 // Admin. Every route also carries EnsureUserIsActive so a deactivated account
 // is thrown out on its next request rather than at its next login, and an atom
 // from config/permissions.php saying what the page needs.
-Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
+Route::middleware(['auth', EnsureUserIsActive::class, EnsureTwoFactor::class])->group(function () {
+    // Two-factor sign-in for your own account (OPS-11). EnsureTwoFactor lets a
+    // user whose role needs it reach only these until it is on.
+    Route::get('/admin/two-factor', [TwoFactorSettingsController::class, 'show'])->name('two-factor.settings');
+    Route::post('/admin/two-factor/setup', [TwoFactorSettingsController::class, 'setup'])->name('two-factor.settings.setup');
+    Route::post('/admin/two-factor/confirm', [TwoFactorSettingsController::class, 'confirm'])
+        ->middleware('throttle:10,1')->name('two-factor.settings.confirm');
+    Route::post('/admin/two-factor/disable', [TwoFactorSettingsController::class, 'disable'])
+        ->middleware('throttle:10,1')->name('two-factor.settings.disable');
+
     Route::get('/admin/parents-students', [AdminController::class, 'showParentStudentList'])
         ->middleware('can:view_registrations')->name('admin.parent_student_list');
     Route::get('/admin/export-csv', [AdminController::class, 'exportCsv'])
@@ -66,6 +78,7 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
         // "Remove" is a deactivation, so it's a POST, not a DELETE.
         Route::post('/admin/users/{user}/deactivate', [UserAdminController::class, 'deactivate'])->name('admin.users.deactivate');
         Route::post('/admin/users/{user}/reactivate', [UserAdminController::class, 'reactivate'])->name('admin.users.reactivate');
+        Route::post('/admin/users/{user}/two-factor/reset', [UserAdminController::class, 'resetTwoFactor'])->name('admin.users.two-factor.reset');
     });
 
     // Roles and their permissions.
@@ -82,6 +95,14 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
         ->middleware('can:view_audit_log')->name('admin.audit');
 
     Route::get('/admin/help', [HelpController::class, 'admin'])->name('admin.help');
+});
+
+// Second sign-in step (OPS-11). Only `auth` and the active check: the
+// half-signed-in session can't pass EnsureTwoFactor on the admin group.
+Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
+    Route::get('/two-factor/challenge', [TwoFactorChallengeController::class, 'show'])->name('two-factor.challenge');
+    Route::post('/two-factor/challenge', [TwoFactorChallengeController::class, 'verify'])
+        ->middleware('throttle:10,1')->name('two-factor.challenge.verify');
 });
 
 // Show the login form (GET)
