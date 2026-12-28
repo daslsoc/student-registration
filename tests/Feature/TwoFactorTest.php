@@ -20,7 +20,9 @@ class TwoFactorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // phpunit.xml switches the requirement off for every other test.
+        // phpunit.xml switches the requirement off for every other test. Most
+        // tests here use the admins-only setting so they can also cover a
+        // user who may turn it off; the everyone default has its own test.
         config(['two_factor.required_for_admins' => true, 'two_factor.required_for_everyone' => false]);
     }
 
@@ -59,7 +61,18 @@ class TwoFactorTest extends TestCase
             ->assertOk()->assertSee('Your role needs it');
     }
 
-    public function test_a_role_without_user_or_role_management_is_not_forced(): void
+    public function test_by_default_every_staff_account_must_have_it(): void
+    {
+        // phpunit.xml sets the variable, so read the file's own default.
+        $this->assertStringContainsString("env('TWO_FACTOR_REQUIRED_FOR_EVERYONE', true)", file_get_contents(base_path('config/two_factor.php')));
+
+        config(['two_factor.required_for_everyone' => true]);
+        $viewer = User::factory()->withAtoms(['view_registrations'])->create();
+        $this->actingAs($viewer)->get(route('admin.parent_student_list'))
+            ->assertRedirect(route('two-factor.settings'));
+    }
+
+    public function test_with_the_admins_only_setting_other_roles_are_not_forced(): void
     {
         $viewer = User::factory()->withAtoms(['view_registrations'])->create();
 

@@ -8,16 +8,17 @@
 
 return [
 
-    // Users whose role holds any of these permissions must turn two-factor
-    // sign-in on before they can use the admin pages; everyone else may turn
-    // it on from the admin menu. TWO_FACTOR_REQUIRED_FOR_ADMINS=false switches
-    // the requirement off (the Dusk stack does).
+    // Every staff account sees children's details and medical notes, so
+    // every account must turn two-factor sign-in on before it can use the
+    // admin pages (decided 28 Dec 2026). TWO_FACTOR_REQUIRED_FOR_EVERYONE=false
+    // narrows that to roles holding required_atoms.
+    'required_for_everyone' => (bool) env('TWO_FACTOR_REQUIRED_FOR_EVERYONE', true),
+
+    // With the above off: roles holding any of these must have it on; others
+    // may turn it on from the admin menu. TWO_FACTOR_REQUIRED_FOR_ADMINS=false
+    // also drops this (the Dusk stack switches both off).
     'required_for_admins' => (bool) env('TWO_FACTOR_REQUIRED_FOR_ADMINS', true),
     'required_atoms' => ['manage_users', 'manage_roles'],
-
-    // Every account sees children's details and medical notes, so the school
-    // may want everyone on it: TWO_FACTOR_REQUIRED_FOR_EVERYONE=true.
-    'required_for_everyone' => (bool) env('TWO_FACTOR_REQUIRED_FOR_EVERYONE', false),
 
     // Wrong codes in a row before the half-signed-in session is ended.
     'max_attempts' => 5,
