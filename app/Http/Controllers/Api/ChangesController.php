@@ -39,11 +39,14 @@ class ChangesController extends Controller
         // surface in `removed` and drop off the attendance roster.
         $paid = fn () => Child::query()->whereNotNull('student_number')->paid();
 
-        $unpaid = fn () => Child::query()->whereNotNull('student_number')->unpaid();
+        // Removed: unpaid this year, or taken off a family's form (a soft
+        // delete, which also bumps updated_at), even if the family has paid.
+        $removedChildren = fn () => Child::withTrashed()->whereNotNull('student_number')
+            ->where(fn ($q) => $q->whereNotNull('deleted_at')->orWhere(fn ($u) => $u->unpaid()));
 
         // High-water mark across every known student, so a child going unpaid
-        // (a removal) advances the consumer's `since` just like an addition.
-        $lastChangedAt = Child::query()->whereNotNull('student_number')->max('updated_at');
+        // or being removed advances the consumer's `since` like an addition.
+        $lastChangedAt = Child::withTrashed()->whereNotNull('student_number')->max('updated_at');
         $count = $paid()->count();
 
         $students = $paid()
@@ -58,7 +61,7 @@ class ChangesController extends Controller
                 'allocated_sinhala_class' => $child->allocated_sinhala_class,
             ]);
 
-        $removed = $unpaid()
+        $removed = $removedChildren()
             ->when($since, fn ($q) => $q->where('updated_at', '>=', $since))
             ->orderBy('student_number')
             ->pluck('student_number')

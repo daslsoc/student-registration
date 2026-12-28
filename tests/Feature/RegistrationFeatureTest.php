@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Mail\UpdateRegistrationLink;
 use App\Models\Child;
 use App\Models\ParentModel;
 use App\Models\StudentNumberTracker;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Stripe\ApiRequestor;
 use Tests\Support\FakeStripeHttpClient;
 use Tests\Support\PaysWithStripe;
@@ -208,6 +210,7 @@ class RegistrationFeatureTest extends TestCase
      */
     public function test_duplicate_email_registration_redirects_to_retrieve()
     {
+        Mail::fake();
         ParentModel::factory()->create(['parent1_email' => 'existing@example.com']);
 
         $response = $this->post('/registration', [
@@ -236,7 +239,11 @@ class RegistrationFeatureTest extends TestCase
         ]);
 
         $response->assertRedirect(route('registration.retrieve'));
-        $response->assertSessionHas('status');
+
+        // The retrieve page's neutral wording, never "already registered", and
+        // the family gets their update link by email.
+        $response->assertSessionHas('status', fn ($status) => str_starts_with($status, 'If that email address is registered'));
+        Mail::assertQueued(UpdateRegistrationLink::class, fn ($m) => $m->hasTo('existing@example.com'));
 
         // No duplicate parent and no children were created.
         $this->assertDatabaseCount('parents', 1);

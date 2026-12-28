@@ -186,17 +186,18 @@ class EnrolmentHistoryTest extends TestCase
         $this->assertStringEndsWith(',2', $lines[1]);
     }
 
-    public function test_a_soft_deleted_child_is_left_out_of_the_integration_feeds(): void
+    public function test_a_soft_deleted_child_is_off_the_roster_and_reported_as_removed(): void
     {
         $parent = ParentModel::factory()->create(['registration_status' => ParentModel::STATUS_COMPLETED]);
-        $gone = Child::factory()->create(['parent_id' => $parent->id, 'student_number' => 5555]);
+        $gone = Child::factory()->enrolledThisYear()->create(['parent_id' => $parent->id, 'student_number' => 5555]);
         $gone->delete();
 
-        // The feeds never listed a hard-deleted child, so a soft-deleted one stays out too.
+        // Attendance drops a child from its class lists only when the child is
+        // in `removed`, so a child taken off the family's form must be listed.
         $response = $this->getJson('/api/integration/changes', ['Authorization' => 'Bearer test-integration-token'])
             ->assertOk();
 
-        $this->assertNotContains('5555', $response->json('removed'));
+        $this->assertContains('5555', $response->json('removed'));
         $this->assertNotContains('5555', collect($response->json('students'))->pluck('student_number')->all());
     }
 
