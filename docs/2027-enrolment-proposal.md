@@ -163,7 +163,7 @@ on TR so REG's confirmation page can show "you're rostered on 14 March".
 | REG | Success URL is the only proof of payment (no Stripe verification) | Anyone holding a success URL can mark a family paid | Fixed ca68e08 |
 | REG | CSV import sets student numbers without advancing the tracker | Later registrations can reuse imported numbers | Fixed a14c554 |
 | TR | `rostersDoneInYear` counts future allocations (no-shows excluded); docs say "completed" | Allocated-in-May family drops out of campaigns and the random top-up | Fixed TR 746b341 |
-| REG | `.env` / `.env.dusk` `ORIENTATION_DAY="7 February 2026"` (shown on success page) | Wrong date for 2027 | Fixed 14b6718: TBD supported; set prod `.env` to TBD at deploy |
+| REG | `.env` / `.env.dusk` `ORIENTATION_DAY="7 February 2026"` (shown on success page) | Wrong date for 2027 | Fixed 14b6718: TBD supported; set prod `.env` to the date at deploy (6 February 2027, school email 29 Dec) |
 | TR | Closed-dates placeholder text uses 2026 dates | Cosmetic | No longer present |
 
 ## Deploying (order matters)
@@ -180,12 +180,13 @@ Checked read-only on 26 Dec 2026: production REG is at main `994b383`, TR at `6d
 3. **TR:** upload, `php artisan migrate --force`, add `ENROLMENT_API_TOKEN` (`openssl rand -hex 32`),
    `php artisan optimize:clear`. `ROSTER_MIN_AVAILABLE_DATES` needs no setting (default 3).
 4. **TR roster dates for 2027** (Roster dates → Generate Saturdays, once per term; both dates are
-   included). The school's own Saturdays, confirmed 26 Dec 2026:
+   included). The school's own Saturdays (Term 1 from the user on 26 Dec 2026; Term 2 from the
+   school's 2027 dates email of 29 Dec 2026, where 1 May is Vesak, no school):
    - Term 1: from 2027-02-13 to 2027-04-10, term 1
-   - Term 2: from 2027-05-01 to 2027-07-03, term 2
+   - Term 2: from 2027-05-08 to 2027-07-03, term 2
    Then close Easter Saturday, 27 March 2027 (the school is off), as in 2026. That leaves 8 open
-   Saturdays in Term 1 and 10 in Term 2.
-5. **REG:** set `ORIENTATION_DAY="TBD"` (or the date once known), `TEA_ROSTER_URL=https://school-tea-roster.slbvc.org`,
+   Saturdays in Term 1 and 9 in Term 2.
+5. **REG:** set `ORIENTATION_DAY="6 February 2027"`, `TEA_ROSTER_URL=https://school-tea-roster.slbvc.org`,
    `TEA_ROSTER_ENROLMENT_TOKEN` (the same value as step 3); upload code and `public/build`;
    `php artisan migrate --force`; `php artisan optimize:clear`. Never upload `bootstrap/cache/*.php`,
    never overwrite `.env`.
