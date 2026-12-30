@@ -13,7 +13,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Middleware\EnsureUserIsActive;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 // Public
@@ -30,7 +30,9 @@ Route::get('/registration/success/{parent}', [RegistrationController::class, 'ha
 
 // Stripe signs its calls (StripeWebhookController), so no CSRF token.
 Route::post('/stripe/webhook', StripeWebhookController::class)
-    ->withoutMiddleware([ValidateCsrfToken::class])
+    // Laravel 13's web group runs PreventRequestForgery; excluding its subclass
+    // ValidateCsrfToken did nothing, so Stripe's calls got 419.
+    ->withoutMiddleware([PreventRequestForgery::class])
     ->name('stripe.webhook');
 
 Route::get('/registration/retrieve', [RegistrationController::class, 'showRetrieveDetailsForm'])->name('registration.retrieve');
