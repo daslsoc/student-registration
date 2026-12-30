@@ -43,7 +43,7 @@ Snapshot taken 2026-12-30. The scorecard is authoritative; re-run `estate/bin/sc
 | **SC-06** Lockfiles committed | ✅ |  |
 | **SC-07** CI green on the default branch | ❌ | Tests: failure 2026-12-22 |
 | **SC-08** Scanned by local SonarQube | ✅ |  |
-| **SC-09** No front-end libraries from CDNs in views (Dependabot can't see them); floating versions fail | 🟡 | 3 views use pinned CDN libraries, e.g. resources/views/admin/allergies.blade.php |
+| **SC-09** No front-end libraries from CDNs in views (Dependabot can't see them); floating versions fail | ✅ | fixed on branch security/ops-12-hardening (checked with the scorecard's own grep); confirm with the scorecard after merge |
 | **NET-01** HTTP redirects to HTTPS | ✅ | 301 → https |
 | **NET-02** HSTS header | ✅ | max-age=31536000 |
 | **NET-03** Security headers (nosniff, frame-ancestors/X-Frame-Options, Referrer-Policy) | ✅ |  |
@@ -119,7 +119,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 - **Refs:** A02:2025 · ASVS V3.4
 
 #### T-A02-3 🟡 HTTPS forced in the app, not just at the edge
-- **Status:** 🟡 · **Evidence:** `git grep -nE "forceScheme|forceHttps" app bootstrap` finds nothing. Links are correct today because Apache terminates TLS itself (`route()` and `temporarySignedRoute` come out as https; live `APP_URL` is https). One line in `AppServiceProvider::boot()` would make it safe against a future proxy.
+- **Status:** ✅ 2026-12-30, fixed on branch security/ops-12-hardening: `URL::forceScheme('https')` in production in `AppServiceProvider::boot()` · **Evidence:** `git grep -nE "forceScheme|forceHttps" app bootstrap` finds nothing. Links are correct today because Apache terminates TLS itself (`route()` and `temporarySignedRoute` come out as https; live `APP_URL` is https). One line in `AppServiceProvider::boot()` would make it safe against a future proxy.
 - **Why:** generated URLs (emails, redirects, signed links) come out as `http://` behind a TLS-terminating proxy.
 - **Fix:** `URL::forceScheme('https')` when `app()->isProduction()`.
 - **Refs:** A04:2025 · ASVS V12 · Guide 7
@@ -131,7 +131,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 - **Refs:** A02:2025 · Guide 6.4
 
 #### T-A02-5 🔵 Boot fails loudly if `APP_KEY` is missing or default
-- **Status:** 🟡 · **Evidence:** `.env.example:3` has `APP_KEY=` blank; the framework refuses to encrypt without a key, but nothing in `AppServiceProvider::boot()` checks for a missing or example key. Low risk: nothing medical is encrypted with the key today (see APP-08), only cookies and sessions. Fix: a 3-line guard.
+- **Status:** ✅ 2026-12-30, fixed on branch security/ops-12-hardening: production boot throws a RuntimeException if `app.key` is empty · **Evidence:** `.env.example:3` has `APP_KEY=` blank; the framework refuses to encrypt without a key, but nothing in `AppServiceProvider::boot()` checks for a missing or example key. Low risk: nothing medical is encrypted with the key today (see APP-08), only cookies and sessions. Fix: a 3-line guard.
 - **Why:** a blank/example key makes encrypted cookies and `encrypted` casts forgeable.
 - **Fix:** guard in `AppServiceProvider::boot()` for production.
 - **Refs:** A04:2025 · Guide 6.3
@@ -139,7 +139,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 ### A03 Software supply chain
 
 #### T-A03-1 🟠 No CDN scripts without Subresource Integrity, or bundle them
-- **Status:** 🟡 · **Evidence:** Admin views load jQuery 3.6.0/3.7.1 and DataTables 1.13.4 from CDNs, all with exact versions plus `integrity=` and `crossorigin` (list under SC-09). So they are pinned and SRI-checked, but still not bundled, so Dependabot can't see them (also two different jQuery versions). The Google Analytics tag is a vendor script and cannot have SRI (see P-01). Fix: `npm i jquery datatables.net-bs5`, import in `resources/js/app.js`.
+- **Status:** ✅ 2026-12-30, fixed on branch security/ops-12-hardening: jQuery 3.7.1 and DataTables 1.13.4 (bs5) bundled via `resources/js/admin-tables.js`; the three views use `@vite` (the allergies page moves from jQuery 3.6.0 to 3.7.1) · **Evidence:** Admin views load jQuery 3.6.0/3.7.1 and DataTables 1.13.4 from CDNs, all with exact versions plus `integrity=` and `crossorigin` (list under SC-09). So they are pinned and SRI-checked, but still not bundled, so Dependabot can't see them (also two different jQuery versions). The Google Analytics tag is a vendor script and cannot have SRI (see P-01). Fix: `npm i jquery datatables.net-bs5`, import in `resources/js/app.js`.
 - **Why:** a compromised or floating CDN tag (`@3.x.x`) runs arbitrary JS on every page.
 - **Fix:** bundle through Vite, or pin exact versions with `integrity=` + `crossorigin`.
 - **Refs:** A03:2025 · A08:2025 · ASVS V3.6
@@ -159,7 +159,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 - **Refs:** A04:2025 · ASVS V11 · Guide 2.2
 
 #### T-A04-2 🟡 Session payload encrypted, no credentials in seeders or code `L2`
-- **Status:** ❌ · **Evidence:** Live `SESSION_ENCRYPT=false` (and `config/session.php:50` defaults to false). Sessions are in the database, so a database leak exposes session payloads (user id, flash data, CSRF token). Also `database/seeders/DatabaseSeeder.php:19` creates `test@example.com` with the password `secret123` plus 100 fake children and has no production guard; nothing in the docs says `db:seed` is run live, but one wrong command would add a known login (it has no role, so no permissions). Fix: `SESSION_ENCRYPT=true` in the live `.env` (logs everyone out once), and `if (app()->isProduction()) return;` in the seeder.
+- **Status:** 🟡 2026-12-30, partly fixed on branch security/ops-12-hardening: `DatabaseSeeder` refuses to run in production; still open: `SESSION_ENCRYPT=true` in the live `.env` · **Evidence:** Live `SESSION_ENCRYPT=false` (and `config/session.php:50` defaults to false). Sessions are in the database, so a database leak exposes session payloads (user id, flash data, CSRF token). Also `database/seeders/DatabaseSeeder.php:19` creates `test@example.com` with the password `secret123` plus 100 fake children and has no production guard; nothing in the docs says `db:seed` is run live, but one wrong command would add a known login (it has no role, so no permissions). Fix: `SESSION_ENCRYPT=true` in the live `.env` (logs everyone out once), and `if (app()->isProduction()) return;` in the seeder.
 - **Fix:** `SESSION_ENCRYPT=true`; seeders read passwords from env or generate random ones.
 - **Refs:** A04:2025 · ASVS V13
 
@@ -176,7 +176,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 - **Refs:** A05:2025 · ASVS V1.3 · Guide 5.1
 
 #### T-A05-3 🟠 All input validated with Form Requests (types, lengths, enums)
-- **Status:** 🟡 · **Evidence:** Public forms use `RegistrationRequest` (`app/Http/Requests/RegistrationRequest.php:31-60`) and `validated()` for children; admin forms use inline `validate()` with `Rule::in`/`exists`. No `$request->all()` into a model. Gaps: `children.*.allergies` and `special_needs` have no `max` (`:57-58`); `children` has no `max` count (`:47`); the CSV import validates only the file, not each row (`RegistrationController.php:~398-470`, a missing column gives a 500). Admin-only, so low.
+- **Status:** 🟡 2026-12-30, partly fixed on branch security/ops-12-hardening: `max:1000` on allergies and special needs, `max:10` children; still open: per-row validation of the CSV import · **Evidence:** Public forms use `RegistrationRequest` (`app/Http/Requests/RegistrationRequest.php:31-60`) and `validated()` for children; admin forms use inline `validate()` with `Rule::in`/`exists`. No `$request->all()` into a model. Gaps: `children.*.allergies` and `special_needs` have no `max` (`:57-58`); `children` has no `max` count (`:47`); the CSV import validates only the file, not each row (`RegistrationController.php:~398-470`, a missing column gives a 500). Admin-only, so low.
 - **Fix:** no `$request->all()` into models; `validated()` only.
 - **Refs:** A05:2025 · ASVS V2 · Guide 4.2
 
@@ -200,7 +200,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 - **Refs:** A06:2025 · ASVS V6.4
 
 #### T-A06-2 🟡 Password rules: length ≥ 12, breached-password check
-- **Status:** 🟡 · **Evidence:** `app/Providers/AuthServiceProvider.php:24`: `Password::min(8)->letters()->numbers()`. No length of 12 and no `uncompromised()`. The login form also accepts `min:6` (`AuthController.php:39`, harmless). These accounts can read children's medical data. Fix: `Password::min(12)->uncompromised()`; existing users are not affected until they next reset.
+- **Status:** 🟡 2026-12-30, partly fixed on branch security/ops-12-hardening: `Password::defaults` is now min 12 + letters + numbers; `uncompromised()` deliberately not added (external API call) · **Evidence:** `app/Providers/AuthServiceProvider.php:24`: `Password::min(8)->letters()->numbers()`. No length of 12 and no `uncompromised()`. The login form also accepts `min:6` (`AuthController.php:39`, harmless). These accounts can read children's medical data. Fix: `Password::min(12)->uncompromised()`; existing users are not affected until they next reset.
 - **Fix:** `Password::defaults(fn () => Password::min(12)->uncompromised())`.
 - **Refs:** A07:2025 · ASVS V6.2 · Guide 2.2
 
@@ -223,7 +223,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 ### A08 Software and data integrity
 
 #### T-A08-1 🟡 Outbound HTTP has timeouts; webhooks verify signatures
-- **Status:** 🟡 · **Evidence:** Webhook: `Webhook::constructEvent` with the signing secret (`StripeWebhookController.php:143-147`), 400 on a bad signature, 503 if the secret is missing (`:136-139`); tests in `tests/Feature/StripePaymentSafetyTest.php:115-150`. Outbound: `TeaRosterClient.php:44-51` sets `timeout(5)` but no `connectTimeout`; the Stripe SDK has no timeout or retry set (`CheckoutPayments.php:36,68`; SDK defaults apply). See P-06 and P-07.
+- **Status:** 🟡 2026-12-30, partly fixed on branch security/ops-12-hardening: tea-roster client has `connectTimeout(2)`; still open: Stripe client timeout/retries (P-07) · **Evidence:** Webhook: `Webhook::constructEvent` with the signing secret (`StripeWebhookController.php:143-147`), 400 on a bad signature, 503 if the secret is missing (`:136-139`); tests in `tests/Feature/StripePaymentSafetyTest.php:115-150`. Outbound: `TeaRosterClient.php:44-51` sets `timeout(5)` but no `connectTimeout`; the Stripe SDK has no timeout or retry set (`CheckoutPayments.php:36,68`; SDK defaults apply). See P-06 and P-07.
 - **Why:** no timeout = one slow partner exhausts PHP workers; unsigned webhooks (Stripe etc.) can be forged.
 - **Fix:** `Http::timeout(10)->connectTimeout(5)`; verify `Stripe-Signature` / HMAC.
 - **Refs:** A08:2025 · ASVS V10
@@ -231,7 +231,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 ### A09 Logging and alerting
 
 #### T-A09-1 🟡 No secrets or sensitive personal data in logs
-- **Status:** ❌ · **Evidence:** `Mail/UpdateRegistrationLink.php:33` logs the whole update URL, which contains the 64-char token, at info level: `Log::info("Queueing UpdateRegistrationLink mail for link={$url}")`. This contradicts the comment at `RegistrationController.php:~230` ("Do NOT log $url"). Live `LOG_LEVEL=debug`, so every link ends up in `storage/logs`. Also `ForgotPasswordController.php:49-52` logs the typed email address. Model hooks log ids only (`Child.php:62-68`, `ParentModel.php:70-76`) and `AdminController.php:47,69` log counts only, which is good. Fix: delete the URL from the log line, log the email as a hash or not at all.
+- **Status:** ✅ 2026-12-30, fixed on branch security/ops-12-hardening: update link and typed email no longer logged; other `Log::` calls checked and log ids only; still set live `LOG_LEVEL=warning` (T-A09-2) · **Evidence:** `Mail/UpdateRegistrationLink.php:33` logs the whole update URL, which contains the 64-char token, at info level: `Log::info("Queueing UpdateRegistrationLink mail for link={$url}")`. This contradicts the comment at `RegistrationController.php:~230` ("Do NOT log $url"). Live `LOG_LEVEL=debug`, so every link ends up in `storage/logs`. Also `ForgotPasswordController.php:49-52` logs the typed email address. Model hooks log ids only (`Child.php:62-68`, `ParentModel.php:70-76`) and `AdminController.php:47,69` log counts only, which is good. Fix: delete the URL from the log line, log the email as a hash or not at all.
 - **Check:** grep `Log::` calls for passwords, tokens, passport/medical fields; mask them.
 - **Refs:** A09:2025 · ASVS V16
 
@@ -258,7 +258,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 ## 3. Project-specific items
 
 #### P-01 🟠 Google Analytics script runs on pages that carry tokens and children's data
-- **Status:** ❌ · **Evidence:** `resources/views/layouts/app.blade.php:118-129` loads `https://www.googletagmanager.com/gtag/js` and `gtag('config', ...)` on every page that extends the layout, when `GOOGLE_ANALYTICS_ID` is set (`config/custom.php:28`). That includes `/registration/update/{token}` and its steps, the success page, and the admin pages (allergies, parent list). By default gtag sends the full page URL to Google, so the 64-char update token reaches a third party. Google is not on the approved vendor list (Stripe, Square, reCAPTCHA, Maps). Whether the ID is set live: not checked, confirm in the live `.env`. `SecurityHeaders.php:7-12` mentions it as a reason for having no CSP.
+- **Status:** ✅ 2026-12-30, fixed on branch security/ops-12-hardening: the gtag block only renders on routes in `custom.tracking.analytics_routes` (home, guidelines, help, registration.form, registration.retrieve); the `GOOGLE_ANALYTICS_ID` live value is still unchecked · **Evidence:** `resources/views/layouts/app.blade.php:118-129` loads `https://www.googletagmanager.com/gtag/js` and `gtag('config', ...)` on every page that extends the layout, when `GOOGLE_ANALYTICS_ID` is set (`config/custom.php:28`). That includes `/registration/update/{token}` and its steps, the success page, and the admin pages (allergies, parent list). By default gtag sends the full page URL to Google, so the 64-char update token reaches a third party. Google is not on the approved vendor list (Stripe, Square, reCAPTCHA, Maps). Whether the ID is set live: not checked, confirm in the live `.env`. `SecurityHeaders.php:7-12` mentions it as a reason for having no CSP.
 - **Why:** a third-party script on a page that shows a child's allergies can read the whole page, and the URL leaks a live account-access token.
 - **Fix:** remove it, or load it only on `/`, `/guidelines` and `/help` (not on `registration/update/*`, `registration/success/*`, `/admin/*`, login) and send a fixed `page_location`; record the decision under *Decisions*. Size S.
 - **Refs:** A02:2025 · A08:2025 · ASVS V3.6 · NET-04
@@ -276,19 +276,19 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 - **Refs:** A01:2025 · A07:2025 · ASVS V13 · Guide 2.6
 
 #### P-04 🟠 Medical details are readable through more than one permission, and reads aren't audited
-- **Status:** ❌ · **Evidence:** the allergies page needs `view_allergies` (`routes/web.php:63-64`), but the CSV export needs only `export_registrations` (`:57-58`) and its columns include `Allergies` and `SpecialNeeds` (`FamilyCsvExporter.php:15-22, 69-70`), so a role with export but without `view_allergies` still gets medical data; the parent list may also show them (`view_registrations`, not checked in the view). Reads are not in the audit trail: `AdminController.php:47,69` write an anonymous `Log::info` line (no user), and the export (`:375-382`) writes nothing. The streamed download has no `Cache-Control: no-store` (`git grep -n "no-store" app` finds nothing). Roles are edited in the app, so which role holds which atom live was not checked.
+- **Status:** 🟡 2026-12-30, partly fixed on branch security/ops-12-hardening: CSV download blanks Allergies/SpecialNeeds without `view_allergies`, sends `no-store, private`, and writes an `export.csv` audit entry; still open: audit who views the allergies page and parent list (`AdminController` anonymous `Log::info`) · **Evidence:** the allergies page needs `view_allergies` (`routes/web.php:63-64`), but the CSV export needs only `export_registrations` (`:57-58`) and its columns include `Allergies` and `SpecialNeeds` (`FamilyCsvExporter.php:15-22, 69-70`), so a role with export but without `view_allergies` still gets medical data; the parent list may also show them (`view_registrations`, not checked in the view). Reads are not in the audit trail: `AdminController.php:47,69` write an anonymous `Log::info` line (no user), and the export (`:375-382`) writes nothing. The streamed download has no `Cache-Control: no-store` (`git grep -n "no-store" app` finds nothing). Roles are edited in the app, so which role holds which atom live was not checked.
 - **Why:** children's medical data should need one clear permission and leave a trail of who read or exported it.
 - **Fix:** require `view_allergies` as well for the export columns (or drop the two columns unless held) (S); call `ActivityLogger::adminAction('export.csv' / 'medical.viewed')` with the actor (S); add `no-store` on those responses (S).
 - **Refs:** A01:2025 · A09:2025 · ASVS V8, V16 · APP-07
 
 #### P-05 🟡 CSV export doesn't neutralise spreadsheet formulas
-- **Status:** ❌ · **Evidence:** `FamilyCsvExporter.php:~64-90` writes names, school and allergy text straight to `fputcsv`. Those values come from the public registration form. A parent who types `=HYPERLINK(...)` or `=cmd|...` as a child's name or allergy would run it when an admin opens the file in Excel or Sheets.
+- **Status:** ✅ 2026-12-30, fixed on branch security/ops-12-hardening: `FamilyCsvExporter::safeCell` prefixes `'` to cells starting with `=`, `@`, tab, CR, or `+`/`-` unless numeric/phone-like (also covers the year-end backup) · **Evidence:** `FamilyCsvExporter.php:~64-90` writes names, school and allergy text straight to `fputcsv`. Those values come from the public registration form. A parent who types `=HYPERLINK(...)` or `=cmd|...` as a child's name or allergy would run it when an admin opens the file in Excel or Sheets.
 - **Why:** CSV injection from an anonymous public form into an admin's spreadsheet.
 - **Fix:** prefix any cell starting with `=`, `+`, `-`, `@`, tab or CR with a single quote in the exporter (also used by the year-end backup). Size S.
 - **Refs:** A05:2025 · CWE-1236
 
 #### P-06 🟡 Tea Roster client: no connect timeout and no failure cache
-- **Status:** 🟡 · **Evidence:** `app/Services/TeaRosterClient.php:44-51`: `timeout(5)` only, no `connectTimeout`, no retry (good), `Http::` errors other than `ConnectionException` return a response and are logged (`:63-66`). A last-good copy is kept forever (`:41`) and used on failure, so enrolment still works (good, and the code comments say this is intended). But a failure is not cached, so while tea-roster is down every wizard page waits up to 5 seconds before falling back, using a PHP worker on a shared host. Token and URL come from config and the call only receives dates, no personal data (good).
+- **Status:** 🟡 2026-12-30, partly fixed on branch security/ops-12-hardening: `connectTimeout(2)` added; still open: cache the failure for 60 seconds · **Evidence:** `app/Services/TeaRosterClient.php:44-51`: `timeout(5)` only, no `connectTimeout`, no retry (good), `Http::` errors other than `ConnectionException` return a response and are logged (`:63-66`). A last-good copy is kept forever (`:41`) and used on failure, so enrolment still works (good, and the code comments say this is intended). But a failure is not cached, so while tea-roster is down every wizard page waits up to 5 seconds before falling back, using a PHP worker on a shared host. Token and URL come from config and the call only receives dates, no personal data (good).
 - **Fix:** `connectTimeout(2)` and cache the failure for 60 seconds. Size S.
 - **Refs:** A08:2025 · A10:2025 · ASVS V10
 
@@ -317,6 +317,7 @@ Project notes on baseline controls (how this app meets them, or why it doesn't):
 | 2026-12 | P-03 | Integration API exposes only the fields each app needs, one token per consumer, no children or medical data to tea-roster (`ParentsController.php:343-349`). | Limit what a leaked token can read. |
 | 2026-12 | CSP | No CSP set yet, on purpose (`SecurityHeaders.php:7-12`). | CDN scripts and Google Analytics need an allow-list; OPS-17 starts report-only. Not an accepted risk, a known open item (NET-04). |
 | 2026-12 | P-06 | Enrolment must work without tea-roster, using the last good copy or skipping the step (`TeaRosterClient.php:14-18`). | A partner outage must not stop registrations. |
+| 2026-12-30 | T-A01-2, T-A07-1, T-A07-2 | Deferred until the two-factor branch (PR #69) is merged, because they touch its files (`AuthController.php`, `UserAdminController.php`, `User.php`): self role edit (T-A01-2), `AuthenticateSession` / log out other devices (T-A07-1), failed-login audit + per-email lockout (T-A07-2). | Avoid merge conflicts with PR #69. Not an accepted risk; do them right after it merges. |
 | 2026-07 | APP-05 | "Remove" a user means deactivate, never delete (`UserAdminController.php`, `User.php:281-287`). | The audit trail must keep naming a real person. |
 
 ## Already good: don't regress
