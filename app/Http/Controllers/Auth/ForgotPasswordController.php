@@ -46,10 +46,8 @@ class ForgotPasswordController extends Controller
         ]);
 
         if ($status !== Password::RESET_LINK_SENT) {
-            Log::info('Password reset link not sent', [
-                'status' => $status,
-                'email' => $request->input('email'),
-            ]);
+            // No email address in the log: it is personal data.
+            Log::info('Password reset link not sent', ['status' => $status]);
         }
 
         return back()->with('status', self::NEUTRAL_RESPONSE);

@@ -44,6 +44,7 @@ class TeaRosterClient
             $response = Http::baseUrl(rtrim($url, '/'))
                 ->withToken($token)
                 ->acceptJson()
+                ->connectTimeout(2)
                 ->timeout(5)
                 ->get('/api/enrolment/roster-dates', [
                     'year' => $schoolYear,

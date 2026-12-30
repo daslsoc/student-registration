@@ -21,7 +21,7 @@ class AuthServiceProvider extends ServiceProvider
     {
         // One policy for every password the app accepts — the reset form and
         // the admin "add user" form both defer to this, so they can't drift.
-        Password::defaults(fn () => Password::min(8)->letters()->numbers());
+        Password::defaults(fn () => Password::min(12)->letters()->numbers());
 
         foreach (config('permissions', []) as $module) {
             foreach (array_keys($module['atoms'] ?? []) as $atom) {
