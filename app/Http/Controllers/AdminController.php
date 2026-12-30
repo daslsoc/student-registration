@@ -11,6 +11,7 @@ use App\Services\ClassAllocator;
 use App\Services\EnrolmentRecorder;
 use App\Services\FamilyCsvExporter;
 use App\Services\RegistrationFee;
+use App\Support\ActivityLogger;
 use App\Support\SchoolYear;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -374,10 +375,21 @@ class AdminController extends Controller
 
     public function exportCsv(FamilyCsvExporter $exporter)
     {
-        return response()->streamDownload(function () use ($exporter) {
+        $user = auth()->user();
+        $includeMedical = (bool) $user?->can('view_allergies');
+        $response = response()->streamDownload(function () use ($exporter, $includeMedical) {
             $file = fopen('php://output', 'w');
-            $exporter->write($file);
+            $exporter->write($file, $includeMedical);
             fclose($file);
         }, 'parents_children.csv');
+
+        // Audit entry without personal data: who, and whether medical columns were included.
+        ActivityLogger::adminAction('export.csv', 'Downloaded the parents and children CSV', null, [
+            'medical_included' => $includeMedical,
+        ]);
+
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response;
     }
 }
