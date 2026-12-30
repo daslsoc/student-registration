@@ -3,7 +3,9 @@
 namespace Database\Factories;
 
 use App\Models\Child;
+use App\Models\Enrolment;
 use App\Models\ParentModel;
+use App\Support\SchoolYear;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -33,7 +35,8 @@ class ChildFactory extends Factory
             'first_name' => $this->faker->firstName,
             'last_name' => $this->faker->lastName,
             'gender' => $this->faker->randomElement(['Male', 'Female']),
-            'date_of_birth' => $this->faker->dateTimeBetween('-18 years', '-2 years')->format('Y-m-d'),
+            'age_at_april' => $this->faker->numberBetween(4, 17),
+            'age_reference_year' => SchoolYear::current(),
             'residency_status' => $this->faker->randomElement(['Temporary Resident', 'Permanent Resident', 'Citizen']),
             'day_school_name' => $this->faker->company,
             'day_school_year' => $this->faker->numberBetween(1, 12),
@@ -42,5 +45,20 @@ class ChildFactory extends Factory
             'student_number' => $this->faker->unique()->numberBetween(1000, 9999),
             'year_of_first_registration' => Carbon::now()->year,
         ];
+    }
+
+    /**
+     * Paid for the current school year: the per-child half of Child::scopePaid
+     * (the family must also be `completed`).
+     */
+    public function enrolledThisYear(): static
+    {
+        return $this->afterCreating(fn (Child $child) => Enrolment::query()->create([
+            'child_id' => $child->id,
+            'school_year' => SchoolYear::current(),
+            'day_school_year' => $child->day_school_year,
+            'paid_at' => now(),
+            'estimated' => false,
+        ]));
     }
 }

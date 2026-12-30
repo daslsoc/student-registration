@@ -140,10 +140,10 @@
 Parent2FirstName, Parent2LastName, Parent2Email, Parent2Phone,
 EmergencyContactName, EmergencyContactPhone, RelationshipToFamily, Postcode</code></pre>
       <p>— then up to <strong>four</strong> children, numbered 1–4. For each child <code>N</code>:</p>
-      <pre class="bg-body-tertiary p-3 rounded small"><code>ChildNFirstName, ChildNLastName, ChildNGender, ChildNDateOfBirth,
+      <pre class="bg-body-tertiary p-3 rounded small"><code>ChildNFirstName, ChildNLastName, ChildNGender, ChildNAgeAtApril,
 ChildNResidencyStatus, ChildNDaySchoolName, ChildNDaySchoolYear,
 ChildNAllergies, ChildNSpecialNeeds, ChildNStudentNumber, ChildNPhotographyAllowed</code></pre>
-      <p>A child is only created if their <strong>first name</strong> column has a value, so you can leave unused child columns blank. The easiest way to get the column names exactly right is to <strong>Export CSV</strong> first (the button on the Parents &amp; Child List page) and use that file as your template.</p>
+      <p>A child is only created if their <strong>first name</strong> column has a value, so you can leave unused child columns blank. <code>ChildNAgeAtApril</code> is the child's age on 30 April of the current school year; a blank <code>ChildNStudentNumber</code> gets the next number. The easiest way to get the column names exactly right is to <strong>Export CSV</strong> first (the button on the Parents &amp; Child List page) and use that file as your template.</p>
       <div class="alert alert-info">
         Imported families are <strong>not</strong> charged and are <strong>not</strong> auto-placed into classes — use <a href="#unallocated">Unallocated Students</a> or <a href="#relocation">Class Relocation</a> to place them, and <a href="#override">Payment Override</a> if you need to mark them paid.
       </div>

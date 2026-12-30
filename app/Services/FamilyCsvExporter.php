@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Child;
 use App\Models\ParentModel;
+use App\Support\SchoolYear;
 
 /**
  * Writes the parents-and-children CSV: one row per enrolled child, with the
@@ -16,7 +18,7 @@ class FamilyCsvExporter
         'PaymentStatus', 'StudentID', 'Parent1FirstName', 'Parent1LastName', 'Parent1Email', 'Parent1Phone',
         'Parent2FirstName', 'Parent2LastName', 'Parent2Email', 'Parent2Phone',
         'EmergencyContact', 'EmergencyPhone', 'Relationship', 'ChildFirstName',
-        'ChildLastName', 'DOB', 'Residency', 'SchoolName', 'SchoolYear', 'Allergies',
+        'ChildLastName', 'AgeAt30April', 'Residency', 'SchoolName', 'SchoolYear', 'Allergies',
         'SpecialNeeds', 'AllocatedDhammaClass', 'AllocatedSinhalaClass', 'YearsAttended',
     ];
 
@@ -33,13 +35,18 @@ class FamilyCsvExporter
 
         $rows = 0;
 
-        $parents = ParentModel::with(['children' => fn ($q) => $q->withCount('enrolments')])->get();
+        $year = SchoolYear::current();
+        $enrolledThisYear = fn ($enrolments) => $enrolments->where('school_year', $year);
+        $children = fn ($query) => $query
+            ->withCount('enrolments')
+            ->withExists(['enrolments as enrolled_this_year' => $enrolledThisYear]);
+
+        $parents = ParentModel::with(['children' => $children])->get();
 
         foreach ($parents as $parent) {
             foreach ($parent->children as $child) {
                 $row = [
-                    // Same per-year truth as the list page and Child::scopePaid().
-                    $parent->registration_status === ParentModel::STATUS_COMPLETED ? 'Paid' : 'Pending',
+                    $this->paymentStatus($parent, $child),
                     $child->student_number,
                     $parent->parent1_first_name,
                     $parent->parent1_last_name,
@@ -54,7 +61,7 @@ class FamilyCsvExporter
                     $parent->relationship_to_family,
                     $child->first_name,
                     $child->last_name,
-                    $child->date_of_birth,
+                    $child->ageAtApril(), // projected to the current school year
                     $child->residency_status,
                     $child->day_school_name,
                     $child->day_school_year,
@@ -71,5 +78,20 @@ class FamilyCsvExporter
         }
 
         return $rows;
+    }
+
+    /**
+     * Paid, NotPaid or Pending for one child: the same per-child rule as
+     * Child::scopePaid(). A child is paid for only when the family has paid
+     * this year AND the child is enrolled this year; a child added after the
+     * family paid stays NotPaid until the difference is paid.
+     */
+    private function paymentStatus(ParentModel $parent, Child $child): string
+    {
+        if ($parent->registration_status !== ParentModel::STATUS_COMPLETED) {
+            return 'Pending';
+        }
+
+        return $child->enrolled_this_year ? 'Paid' : 'NotPaid';
     }
 }

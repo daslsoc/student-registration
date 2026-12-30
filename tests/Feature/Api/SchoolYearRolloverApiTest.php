@@ -33,7 +33,7 @@ class SchoolYearRolloverApiTest extends TestCase
 
         config(['integration.api_tokens' => [
             'attendance' => $this->token,
-            'tea-roster' => $this->token,
+            'tea-roster' => $this->token.'-tea-roster',
         ]]);
 
         $this->storage = sys_get_temp_dir().'/rollover-api-'.uniqid();
@@ -100,7 +100,7 @@ class SchoolYearRolloverApiTest extends TestCase
 
         $this->artisan('school:start-year', ['year' => 2027, '--force' => true])->assertSuccessful();
 
-        $response = $this->getJson('/api/integration/parents?since='.urlencode($since), $this->auth())
+        $response = $this->getJson('/api/integration/parents?since='.urlencode($since), ['Authorization' => 'Bearer '.$this->token.'-tea-roster'])
             ->assertOk();
 
         $this->assertEqualsCanonicalizing(
@@ -132,6 +132,6 @@ class SchoolYearRolloverApiTest extends TestCase
     public function test_the_feeds_report_the_school_year_before_a_roll_over(): void
     {
         $this->getJson('/api/integration/changes', $this->auth())->assertJsonPath('school_year', 2026);
-        $this->getJson('/api/integration/parents', $this->auth())->assertJsonPath('school_year', 2026);
+        $this->getJson('/api/integration/parents', ['Authorization' => 'Bearer '.$this->token.'-tea-roster'])->assertJsonPath('school_year', 2026);
     }
 }

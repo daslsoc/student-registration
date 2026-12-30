@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Child;
+use App\Models\Enrolment;
 use App\Models\ParentModel;
 use App\Models\Payment;
 use App\Models\PaymentOverride;
 use App\Models\User;
+use App\Support\SchoolYear;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -100,7 +102,10 @@ class PaymentOverrideTest extends TestCase
             'allocated_dhamma_class' => 'Class C',
             'allocated_sinhala_class' => 'Class C',
         ]);
-        Payment::create(['parent_id' => $parent->id, 'amount_paid' => 50, 'paid_date' => now(), 'method' => 'cash']);
+        Payment::create(['parent_id' => $parent->id, 'amount_paid' => 100, 'paid_date' => now(), 'method' => 'cash', 'school_year' => SchoolYear::current()]);
+        $lastYear = Payment::create(['parent_id' => $parent->id, 'amount_paid' => 100, 'paid_date' => now()->subYear(), 'method' => 'online', 'school_year' => SchoolYear::current() - 1]);
+        Enrolment::create(['child_id' => $child->id, 'school_year' => SchoolYear::current(), 'estimated' => false]);
+        Enrolment::create(['child_id' => $child->id, 'school_year' => SchoolYear::current() - 1, 'estimated' => false]);
 
         $this->post('/admin/payment-override', [
             'parent_id' => $parent->id,
@@ -108,7 +113,9 @@ class PaymentOverrideTest extends TestCase
             'note' => 'charged in error',
         ])->assertSessionHas('status');
 
-        $this->assertSame(0, Payment::where('parent_id', $parent->id)->count());
+        // Only this year's payment and enrolment are voided; last year is history.
+        $this->assertSame([$lastYear->id], Payment::where('parent_id', $parent->id)->pluck('id')->all());
+        $this->assertSame([SchoolYear::current() - 1], Enrolment::where('child_id', $child->id)->pluck('school_year')->all());
         $this->assertSame(ParentModel::STATUS_PENDING, $parent->fresh()->registration_status);
 
         // Allocations cleared so the child drops off the attendance sync.

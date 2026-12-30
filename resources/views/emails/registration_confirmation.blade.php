@@ -52,7 +52,7 @@
 <div style="margin-bottom: 10px;">
     <strong>Child Name:</strong> {{ $child->first_name }} {{ $child->last_name }}<br>
     <strong>Gender:</strong> {{ $child->gender }}<br>
-    <strong>Date of Birth:</strong> {{ $child->date_of_birth }}<br>
+    <strong>Age on {{ \App\Support\ChildAge::referenceLabel(\App\Support\SchoolYear::current()) }}:</strong> {{ $child->ageAtApril() ?? '—' }}<br>
     <strong>Residency Status:</strong> {{ $child->residency_status }}<br>
     <strong>Day School:</strong> {{ $child->day_school_name }} (Year: {{ $child->day_school_year }})<br>
     <strong>Allocated Class for {{ \App\Support\SchoolYear::current() }}:</strong>
@@ -63,6 +63,28 @@
     <hr>
 </div>
 @endforeach
+
+<!-- Tea roster: the dates given while enrolling -->
+@php
+    $rosterYear = \App\Support\SchoolYear::current();
+    $rosterYes = $parent->rosterAvailability()->where('school_year', $rosterYear)
+        ->where('response', \App\Models\RosterAvailability::YES)->orderBy('roster_date')->get();
+    $rosterNote = $parent->roster_note_year === $rosterYear ? $parent->roster_note : null;
+@endphp
+@if ($rosterYes->isNotEmpty() || $rosterNote)
+<h3>Tea Roster</h3>
+@if ($rosterNote)
+    <p>You told us none of the offered Saturdays work for you. The tea-roster team will be in touch.</p>
+@else
+    <p>You said you can help with the Saturday tea on:</p>
+    <ul>
+        @foreach ($rosterYes as $answer)
+            <li>{{ $answer->roster_date->format('l j F Y') }}</li>
+        @endforeach
+    </ul>
+    <p>You will only be rostered on one of these dates. We will email you when it is confirmed.</p>
+@endif
+@endif
 
 <!-- Closing -->
 <p>We look forward to an amazing year! If you have any questions or need to update your registration details, please contact us at {{ config('custom.school.email') }}.</p>

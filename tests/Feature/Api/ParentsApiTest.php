@@ -4,6 +4,8 @@ namespace Tests\Feature\Api;
 
 use App\Models\Child;
 use App\Models\ParentModel;
+use App\Models\RosterAvailability;
+use App\Support\SchoolYear;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -74,12 +76,12 @@ class ParentsApiTest extends TestCase
             ->assertStatus(401);
     }
 
-    public function test_the_attendance_token_also_works(): void
+    public function test_the_attendance_token_cannot_read_parent_contacts(): void
     {
-        // Both consumers authenticate against the same middleware; the tokens
-        // are separate so either can be revoked, not so routes are partitioned.
+        // Each token reads only its own app's endpoint (2027 review): student-
+        // attendance needs students and classes, never parent contacts.
         $this->getJson($this->endpoint, ['Authorization' => 'Bearer '.$this->attendanceToken])
-            ->assertOk();
+            ->assertForbidden();
     }
 
     public function test_it_returns_registered_households_with_both_guardians(): void
@@ -181,7 +183,7 @@ class ParentsApiTest extends TestCase
         $response = $this->getJson($this->endpoint, $this->auth())->assertOk();
 
         $this->assertSame(
-            ['registration_parent_id', 'guardians'],
+            ['registration_parent_id', 'guardians', 'availability', 'availability_note'],
             array_keys($response->json('parents.0')),
         );
         $this->assertSame(
@@ -194,5 +196,30 @@ class ParentsApiTest extends TestCase
         foreach (['Should Not Appear', '0400 000 000', '2600', 'secret-payment-token', 'secret-update-token'] as $secret) {
             $this->assertStringNotContainsString($secret, $body);
         }
+    }
+
+    public function test_it_carries_this_years_tea_roster_answers(): void
+    {
+        $year = SchoolYear::current();
+        $household = $this->registeredHousehold(['roster_note' => 'Saturdays are hard', 'roster_note_year' => $year]);
+        foreach ([['2000-02-05', 'yes', $year - 1], [($year).'-03-06', 'no', $year], [($year).'-02-06', 'yes', $year]] as [$date, $response, $schoolYear]) {
+            RosterAvailability::create([
+                'parent_id' => $household->id, 'school_year' => $schoolYear,
+                'roster_date' => $date, 'response' => $response, 'responded_at' => now(),
+            ]);
+        }
+
+        $parent = $this->getJson($this->endpoint, $this->auth())->assertOk()->json('parents.0');
+
+        $this->assertSame([$year.'-02-06', $year.'-03-06'], array_column($parent['availability'], 'date'), 'this year only, in date order');
+        $this->assertSame(['yes', 'no'], array_column($parent['availability'], 'response'));
+        $this->assertSame('Saturdays are hard', $parent['availability_note']);
+    }
+
+    public function test_last_years_note_is_not_sent(): void
+    {
+        $this->registeredHousehold(['roster_note' => 'Old', 'roster_note_year' => SchoolYear::current() - 1]);
+
+        $this->assertNull($this->getJson($this->endpoint, $this->auth())->json('parents.0.availability_note'));
     }
 }

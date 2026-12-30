@@ -22,7 +22,7 @@
   @vite(['resources/scss/app.scss', 'resources/js/app.js'])
 </head>
 
-<body>
+<body class="d-flex flex-column min-vh-100">
   <nav class="navbar navbar-expand-lg bg-body-tertiary">
     <div class="container-fluid">
       <a class="navbar-brand" href="/">
@@ -111,19 +111,7 @@
     @yield('content')
   </div>
 
-  <footer class="d-flex flex-wrap justify-content-between align-items-center py-3 my-4 border-top">
-    <div class="col-md-6 d-flex align-items-center">
-      <span class="mx-3 mb-3 mb-md-0 text-body-secondary">&copy; {{ date('Y') }} {{ config('custom.school.name') }}</span>
-    </div>
-    <div class="col-md-6 d-flex align-items-center justify-content-md-end">
-      <span class="mx-3 mb-3 mb-md-0 text-body-secondary">
-        @if(config('custom.school.email'))
-          Questions? <a href="mailto:{{ config('custom.school.email') }}">{{ config('custom.school.email') }}</a> &middot;
-        @endif
-        Developed and supported by CodiPhi Solutions
-      </span>
-    </div>
-  </footer>
+  @include('partials.site-footer', ['owner' => config('custom.school.name'), 'contactEmail' => config('custom.school.email')])
 
   {{-- Bootstrap's own JS now ships in the Vite bundle (see resources/js/app.js). --}}
   @if(config('custom.tracking.google_analytics_id'))

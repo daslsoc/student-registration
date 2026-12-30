@@ -18,7 +18,7 @@ class AllocateMissingTest extends TestCase
         $parent = ParentModel::factory()->create(['registration_status' => ParentModel::STATUS_COMPLETED]);
         Payment::create(['parent_id' => $parent->id, 'amount_paid' => 50, 'paid_date' => now()]);
 
-        return Child::factory()->create(array_merge([
+        return Child::factory()->enrolledThisYear()->create(array_merge([
             'parent_id' => $parent->id,
             'student_number' => '1000',
             'allocated_dhamma_class' => null,

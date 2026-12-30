@@ -13,7 +13,7 @@ use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Tests\Support\PaysWithStripe;
 use Tests\TestCase;
 
 /**
@@ -22,6 +22,7 @@ use Tests\TestCase;
  */
 class EnrolmentHistoryTest extends TestCase
 {
+    use PaysWithStripe;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -47,10 +48,7 @@ class EnrolmentHistoryTest extends TestCase
             'parent_id' => $parent->id,
             'day_school_year' => 'Grade 2',
         ]);
-        $token = Str::random(32);
-        $parent->update(['payment_token' => $token]);
-
-        $this->get('/registration/success/'.$parent->id.'?token='.$token)->assertOk();
+        $this->payViaStripe($parent)->assertOk();
 
         $this->assertDatabaseHas('enrolments', [
             'child_id' => $child->id,
@@ -90,8 +88,8 @@ class EnrolmentHistoryTest extends TestCase
         $parent = ParentModel::factory()->create();
         $child = Child::factory()->create(['parent_id' => $parent->id]);
 
-        app(EnrolmentRecorder::class)->recordPaid($parent);
-        app(EnrolmentRecorder::class)->recordPaid($parent);
+        app(EnrolmentRecorder::class)->enrolUnpaidChildren($parent);
+        app(EnrolmentRecorder::class)->enrolUnpaidChildren($parent);
 
         $this->assertSame(1, Enrolment::query()->where('child_id', $child->id)->count());
     }
@@ -123,12 +121,15 @@ class EnrolmentHistoryTest extends TestCase
             'update_token' => 'validtoken',
             'token_expires_at' => Carbon::now()->addHours(2),
         ]);
-        $kept = Child::factory()->create(['parent_id' => $parent->id, 'student_number' => 1001]);
+        // A paid family: the child it keeps is enrolled this year, so removing
+        // the other one costs nothing and no Checkout is opened.
+        $kept = Child::factory()->enrolledThisYear()->create(['parent_id' => $parent->id, 'student_number' => 1001]);
         $removed = Child::factory()->create(['parent_id' => $parent->id, 'student_number' => 1002]);
         Enrolment::query()->create(['child_id' => $removed->id, 'school_year' => 2025, 'estimated' => false]);
 
         $this->post('/registration/update/validtoken', $this->updatePayload($parent, [$kept]))
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Your details have been updated.');
 
         $this->assertSoftDeleted('children', ['id' => $removed->id]);
         $this->assertDatabaseHas('children', ['id' => $kept->id, 'deleted_at' => null]);
@@ -231,7 +232,7 @@ class EnrolmentHistoryTest extends TestCase
                 'first_name' => $child->first_name,
                 'last_name' => $child->last_name,
                 'gender' => 'Male',
-                'date_of_birth' => '2015-05-05',
+                'age_at_april' => 12,
                 'residency_status' => 'Citizen',
                 'day_school_name' => 'XYZ School',
                 'day_school_year' => 'Grade 2',

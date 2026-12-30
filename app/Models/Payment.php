@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
  * @property int $parent_id
  * @property float $amount_paid
  * @property \DateTime $paid_date
+ * @property int|null $school_year the school year this payment pays for
  */
 class Payment extends Model
 {
@@ -23,6 +24,8 @@ class Payment extends Model
         'amount_paid',
         'paid_date',
         'method',
+        'school_year',
+        'stripe_session_id',
     ];
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ParentModel;
+use App\Models\RosterAvailability;
 use App\Support\SchoolYear;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,8 +28,10 @@ use Illuminate\Http\Request;
  *
  * `school_year` is the year the registrations refer to (see App\Support\SchoolYear).
  *
- * ONLY the fields tea-roster needs to contact a parent are exposed: names,
- * email and phone per guardian. No children, no dates of birth, no emergency
+ * ONLY the fields tea-roster needs are exposed: names, email and phone per
+ * guardian, and the household's tea-roster answers for this school year
+ * (availability[]: date + yes/no, and availability_note when none of the
+ * dates work), given while enrolling. No children, no dates of birth, no emergency
  * contacts, no addresses, and none of the tokens on the model. Adding a field
  * here widens what a compromised consumer token can read, so keep the
  * allowlist in mapHousehold() tight and deliberate.
@@ -41,6 +44,7 @@ class ParentsController extends Controller
         'parent1_first_name', 'parent1_last_name', 'parent1_email', 'parent1_phone',
         'parent2_first_name', 'parent2_last_name', 'parent2_email', 'parent2_phone',
         'registration_status',
+        'roster_note', 'roster_note_year',
     ];
 
     public function index(Request $request): JsonResponse
@@ -58,11 +62,14 @@ class ParentsController extends Controller
         $lastChangedAt = ParentModel::query()->max('updated_at');
         $count = $registered()->count();
 
+        $year = SchoolYear::current();
+
         $parents = $registered()
             ->when($since, fn ($q) => $q->where('updated_at', '>=', $since))
             ->orderBy('id')
+            ->with(['rosterAvailability' => fn ($q) => $q->where('school_year', $year)->orderBy('roster_date')])
             ->get(self::COLUMNS)
-            ->map(fn (ParentModel $household) => $this->mapHousehold($household));
+            ->map(fn (ParentModel $household) => $this->mapHousehold($household, $year));
 
         $removed = $departed()
             ->when($since, fn ($q) => $q->where('updated_at', '>=', $since))
@@ -85,9 +92,9 @@ class ParentsController extends Controller
      * guardians. Guardian 2 is optional in the registration form, so a
      * household may legitimately have only one.
      *
-     * @return array{registration_parent_id: string, guardians: array<int, array{first_name: string, last_name: string, email: string|null, phone: string|null}>}
+     * @return array{registration_parent_id: string, guardians: array<int, array{first_name: string, last_name: string, email: string|null, phone: string|null}>, availability: array<int, array{date: string, response: string, responded_at: string}>, availability_note: string|null}
      */
-    private function mapHousehold(ParentModel $household): array
+    private function mapHousehold(ParentModel $household, int $year): array
     {
         $guardians = [];
 
@@ -112,6 +119,12 @@ class ParentsController extends Controller
         return [
             'registration_parent_id' => (string) $household->id,
             'guardians' => $guardians,
+            'availability' => $household->rosterAvailability->map(fn (RosterAvailability $answer) => [
+                'date' => $answer->roster_date->toDateString(),
+                'response' => $answer->response,
+                'responded_at' => $answer->responded_at->toIso8601String(),
+            ])->values()->all(),
+            'availability_note' => $household->roster_note_year === $year ? $household->roster_note : null,
         ];
     }
 

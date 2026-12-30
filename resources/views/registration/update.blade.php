@@ -16,6 +16,9 @@
 @section('title', 'Update Registration')
 
 @section('content')
+@unless ($parent->isPaidThisYear())
+    @include('registration.partials.steps', ['current' => 1])
+@endunless
 <h1>Update Registration Details</h1>
 
 <p>Please review and update your family's registration information below. Ensure all details are accurate to help us provide the best experience for your child(ren).</p>
@@ -298,16 +301,21 @@
                 </div>
 
                 <div class="mb-3 row">
-                    <label for="child_{{ $index }}_date_of_birth" class="col-sm-3 col-form-label">Date of Birth</label>
+                    <label for="child_{{ $index }}_age_at_april" class="col-sm-3 col-form-label">Age on {{ \App\Support\ChildAge::referenceLabel(\App\Support\SchoolYear::current()) }}</label>
                     <div class="col-sm-2">
-                        <input id="child_{{ $index }}_date_of_birth" type="date"
-                                class="form-control @error('children.'.$index.'.date_of_birth') is-invalid @enderror"
-                                name="children[{{ $index }}][date_of_birth]"
-                                value="{{ old('children.'.$index.'.date_of_birth', $child->date_of_birth) }}"
+                        <input id="child_{{ $index }}_age_at_april" type="number" inputmode="numeric"
+                                min="{{ \App\Support\ChildAge::minimum() }}" max="18" step="1"
+                                class="form-control @error('children.'.$index.'.age_at_april') is-invalid @enderror"
+                                name="children[{{ $index }}][age_at_april]"
+                                value="{{ old('children.'.$index.'.age_at_april', $child->ageAtApril()) }}"
+                                aria-describedby="child_{{ $index }}_age_help"
                                 required>
-                        @error('children.'.$index.'.date_of_birth')
+                        @error('children.'.$index.'.age_at_april')
                             <small class="text-danger">{{ $message }}</small>
                         @enderror
+                    </div>
+                    <div class="col-sm-7 form-text" id="child_{{ $index }}_age_help">
+                        Their age on 30 April this school year. We no longer ask for a date of birth.
                     </div>
                 </div>
 
@@ -357,59 +365,59 @@
                             name="children[{{ $index }}][day_school_year]"
                             required>
                             <option value="Pre School"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Pre School' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Pre School' ? 'selected' : '' }}>
                                 Pre School
                             </option>
                             <option value="Kindergarten"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Kindergarten' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Kindergarten' ? 'selected' : '' }}>
                                 Kindergarten
                             </option>
                             <option value="Grade 1"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 1' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 1' ? 'selected' : '' }}>
                                 Grade 1
                             </option>
                             <option value="Grade 2"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 2' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 2' ? 'selected' : '' }}>
                                 Grade 2
                             </option>
                             <option value="Grade 3"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 3' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 3' ? 'selected' : '' }}>
                                 Grade 3
                             </option>
                             <option value="Grade 4"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 4' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 4' ? 'selected' : '' }}>
                                 Grade 4
                             </option>
                             <option value="Grade 5"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 5' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 5' ? 'selected' : '' }}>
                                 Grade 5
                             </option>
                             <option value="Grade 6"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 6' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 6' ? 'selected' : '' }}>
                                 Grade 6
                             </option>
                             <option value="Grade 7"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 7' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 7' ? 'selected' : '' }}>
                                 Grade 7
                             </option>
                             <option value="Grade 8"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 8' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 8' ? 'selected' : '' }}>
                                 Grade 8
                             </option>
                             <option value="Grade 9"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 9' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 9' ? 'selected' : '' }}>
                                 Grade 9
                             </option>
                             <option value="Grade 10"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 10' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 10' ? 'selected' : '' }}>
                                 Grade 10
                             </option>
                             <option value="Grade 11"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 11' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 11' ? 'selected' : '' }}>
                                 Grade 11
                             </option>
                             <option value="Grade 12"
-                                {{ old('children.'.$index.'.day_school_year', $child->day_school_year) == 'Grade 12' ? 'selected' : '' }}>
+                                {{ old('children.'.$index.'.day_school_year', $child->suggestedGrade()) == 'Grade 12' ? 'selected' : '' }}>
                                 Grade 12
                             </option>
                         </select>
@@ -506,7 +514,7 @@
     <!-- Buttons to dynamically add new child blocks -->
     <button type="button" class="btn btn-outline-primary mb-3" id="addChildBtn">+ Add Another Child</button>
 
-    <button type="submit" class="btn btn-success mb-3">Update Registration</button>
+    <button type="submit" class="btn btn-success mb-3">{{ $parent->isPaidThisYear() ? 'Update Registration' : 'Continue' }}</button>
 </form>
 
 <!-- JavaScript for dynamic child addition and removal -->

@@ -16,3 +16,6 @@ window.Registration = { renameChildField, canRemoveChild, registrationPrice, ini
 
 // app.js is loaded as a deferred ES module, so the DOM is already parsed here.
 initRegistrationForm();
+
+import { initTeaRosterStep } from './tea-roster-step';
+initTeaRosterStep();
