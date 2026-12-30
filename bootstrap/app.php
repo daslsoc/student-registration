@@ -17,15 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // OPS-67: log slow requests (web and api).
         $middleware->append(LogSlowRequests::class);
 
-        // Browsers POST CSP violation reports without a CSRF token.
-        $middleware->validateCsrfTokens(except: ['csp-report']);
+        // No CSRF token from these senders: browsers POST CSP violation reports,
+        // and Stripe signs its webhook calls (StripeWebhookController checks it).
+        $middleware->validateCsrfTokens(except: ['csp-report', 'stripe/webhook']);
 
         $middleware->web(append: [
             SecurityHeaders::class,
         ]);
-        // Stripe signs its webhook calls (StripeWebhookController checks the
-        // signature), so it can't send a CSRF token.
-        $middleware->validateCsrfTokens(except: ['stripe/webhook']);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
