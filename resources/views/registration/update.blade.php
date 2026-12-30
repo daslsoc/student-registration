@@ -520,7 +520,7 @@
 <!-- JavaScript for dynamic child addition and removal -->
 <script>
     // We'll set childIndex to the last existing child's index + 1
-    let childIndex = {{ $lastIndex }} + 1;
+    let childIndex = @json((int) $lastIndex) + 1;
 
     const addChildBtn = document.getElementById('addChildBtn');
     const childrenContainer = document.getElementById('children-container');

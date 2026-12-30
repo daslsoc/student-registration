@@ -125,7 +125,7 @@
     }
     gtag('js', new Date());
 
-    gtag('config', '{{ config("custom.tracking.google_analytics_id") }}');
+    gtag('config', @json(config('custom.tracking.google_analytics_id')));
   </script>
   @endif
 </body>
