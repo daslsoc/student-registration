@@ -31,6 +31,10 @@ use Stripe\Exception\ApiErrorException;
  */
 class RegistrationController extends Controller
 {
+    /** Shown whether or not an email is on file, so neither form reveals who is registered. */
+    private const LINK_SENT_MESSAGE = 'If that email address is registered, a link to update your details is on its way. '.
+        'Nothing after a few minutes? Check your spam folder, or register as a new family.';
+
     /**
      * Retrieve the next student number from the tracker.
      *
@@ -60,14 +64,15 @@ class RegistrationController extends Controller
     {
         $validated = $request->validated();
 
-        // If this email is already on file, don't create a duplicate family.
-        // Send them to the "retrieve" flow, which emails a secure link to
-        // update their existing registration.
-        if ($this->findExistingParentByEmail($request->input('parent1_email'))) {
+        // If this email is already on file, don't create a duplicate family:
+        // email the family their secure update link and show the retrieve
+        // page's own neutral message, which never says who is registered.
+        $existing = $this->findExistingParentByEmail($request->input('parent1_email'));
+        if ($existing) {
+            $this->emailUpdateLink($existing);
+
             return redirect()->route('registration.retrieve')
-                ->withInput(['email' => $request->input('parent1_email')])
-                ->with('status', 'It looks like you have already registered with this email address. '.
-                    'Enter your email below and we will send you a secure link to view or update your details.');
+                ->with('status', self::LINK_SENT_MESSAGE);
         }
 
         $data = $request->only([
@@ -191,8 +196,7 @@ class RegistrationController extends Controller
 
         // The same answer whether or not the email is on file, so this page
         // can't be used to find out who is registered.
-        $sent = back()->with('status', 'If that email address is registered, a link to update your details is on its way. '.
-            'Nothing after a few minutes? Check your spam folder, or register as a new family.');
+        $sent = back()->with('status', self::LINK_SENT_MESSAGE);
 
         $parent = ParentModel::where('parent1_email', $request->email)
             ->orWhere('parent2_email', $request->email)
@@ -204,6 +208,14 @@ class RegistrationController extends Controller
             return $sent;
         }
 
+        $this->emailUpdateLink($parent);
+
+        return $sent;
+    }
+
+    /** Give the family a fresh update link and email it to both parents. */
+    private function emailUpdateLink(ParentModel $parent): void
+    {
         $token = Str::random(64);
         $expiration = now()->addHours(config('auth.registration_link_expiration', 4));
 
@@ -225,8 +237,6 @@ class RegistrationController extends Controller
         if ($parent->parent2_email) {
             Mail::to($parent->parent2_email)->send(new UpdateRegistrationLink($url));
         }
-
-        return $sent;
     }
 
     /**

@@ -145,6 +145,29 @@ class ChangesApiTest extends TestCase
         $this->assertSame(['8888'], $response->json('removed'));
     }
 
+    public function test_a_child_taken_off_a_paid_familys_form_is_removed(): void
+    {
+        // The regression this guards: children are soft-deleted when a family
+        // removes them on the update form, and soft-deleted rows never reached
+        // `removed`, so attendance kept them on the roll.
+        $kept = $this->paidChild(['student_number' => 4321]);
+        $taken = Child::factory()->enrolledThisYear()->create([
+            'parent_id' => $kept->parent_id, 'student_number' => 4322,
+        ]);
+        $cutoff = now()->subSecond()->toDateTimeString();
+        $this->travel(5)->seconds();
+        $taken->delete();
+
+        $full = $this->getJson($this->endpoint, $this->auth())->assertOk();
+        $this->assertSame(['4321'], collect($full->json('students'))->pluck('student_number')->all());
+        $this->assertSame(['4322'], $full->json('removed'));
+
+        // A delta sync since before the removal also reports it.
+        $delta = $this->getJson($this->endpoint.'?since='.urlencode($cutoff), $this->auth());
+        $this->assertContains('4322', $delta->json('removed'));
+        $this->assertSame((string) Child::withTrashed()->find($taken->id)->updated_at, $delta->json('last_changed_at'));
+    }
+
     public function test_removed_respects_since(): void
     {
         $old = $this->unpaidChild(['student_number' => 1]);
