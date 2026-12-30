@@ -118,7 +118,7 @@
 </div>
 
 @vite('resources/js/admin-tables.js')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
     document.addEventListener('DOMContentLoaded', function () {
         $('#families-table').DataTable({ pageLength: 10, order: [] });
 

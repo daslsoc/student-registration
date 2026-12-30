@@ -17,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // OPS-67: log slow requests (web and api).
         $middleware->append(LogSlowRequests::class);
 
+        // Browsers POST CSP violation reports without a CSRF token.
+        $middleware->validateCsrfTokens(except: ['csp-report']);
+
         $middleware->web(append: [
             SecurityHeaders::class,
         ]);

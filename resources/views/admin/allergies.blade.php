@@ -66,7 +66,7 @@
 
     <!-- jQuery / DataTables for search, sort and print -->
     @vite('resources/js/admin-tables.js')
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         document.addEventListener('DOMContentLoaded', function () {
             $('#allergies-table').DataTable({ pageLength: 25 });
         });

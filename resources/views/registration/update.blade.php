@@ -518,7 +518,7 @@
 </form>
 
 <!-- JavaScript for dynamic child addition and removal -->
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
     // We'll set childIndex to the last existing child's index + 1
     let childIndex = @json((int) $lastIndex) + 1;
 

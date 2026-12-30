@@ -90,7 +90,7 @@
 </div>
 
 @vite('resources/js/admin-tables.js')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
     document.addEventListener('DOMContentLoaded', function () {
         // DataTables rejects a colspan placeholder row, so it renders the empty message itself.
         $('#parent-child-table').DataTable({

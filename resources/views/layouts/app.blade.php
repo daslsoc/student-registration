@@ -117,7 +117,7 @@
   @if(config('custom.tracking.google_analytics_id') && request()->routeIs(...config('custom.tracking.analytics_routes', [])))
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ config('custom.tracking.google_analytics_id') }}"></script>
-  <script>
+  <script nonce="{{ Vite::cspNonce() }}">
     window.dataLayer = window.dataLayer || [];
 
     function gtag() {
