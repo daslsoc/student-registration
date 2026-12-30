@@ -145,6 +145,19 @@ DOCS_SCREENSHOTS=1 make dusk ARGS="tests/Browser/HelpScreenshotsCapture.php"
 make dusk-down
 ```
 
+## Performance and safety (OPS-67, 30 Dec 2026)
+
+What changed:
+
+- New `LogSlowRequests` middleware writes one warning line (method, route name or path, status, duration in ms) for any request slower than `SLOW_REQUEST_MS` (default 5000). It never logs the query string, body or user data. DreamHost logs have no response times, hence this.
+- Values printed inside inline JavaScript (`childIndex`, the Google Analytics id) now use `@json`.
+- The deploy guide now has a safe order: `vendor.new/` swap, `artisan down`, `optimize:clear`, `migrate`, `optimize`, `up`; re-run `optimize` after any `.env` change; OPcache `validate_timestamps` stays On. See [docs/deployment.md](docs/deployment.md).
+
+Measurements (live, read-only, 22 to 29 Dec 2026 access logs):
+
+- **student-registration:** 15,155 requests in 8 days, 12,124 of them the uptime monitor; 209 distinct IPs; 0 login attempts by POST outside normal use, no login hammering; 22 probe requests for `.env`/`wp-`/`.git` style paths (all 404/blocked); 1 server error (29 Dec, during a library upload); no scraper worth blocking. Public folder clean.
+- **All four apps:** no IP blocks needed; login and API routes are throttled (after this change); raw Blade output: registration 1 (escapes its value with `e()`, safe), the others 0.
+
 ## Documentation
 
 - [docs/deployment.md](docs/deployment.md) — production deploy checklist for
