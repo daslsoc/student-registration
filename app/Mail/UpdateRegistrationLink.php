@@ -30,7 +30,8 @@ class UpdateRegistrationLink extends Mailable implements ShouldQueue
     public function __construct($url)
     {
         $this->url = $url;
-        Log::info("Queueing UpdateRegistrationLink mail for link={$url}");
+        // Never log $url: it carries the secret update token.
+        Log::info('Queueing UpdateRegistrationLink mail');
     }
 
     /**

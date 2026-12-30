@@ -26,9 +26,10 @@ class FamilyCsvExporter
      * Write the header and one row per child to $handle (any writable stream).
      *
      * @param  resource  $handle
+     * @param  bool  $includeMedical  false blanks Allergies and SpecialNeeds (columns stay, for position-based readers)
      * @return int the number of child rows written (excluding the header)
      */
-    public function write($handle): int
+    public function write($handle, bool $includeMedical = true): int
     {
         // escape: '' writes RFC 4180 CSV (PHP 8.4 deprecates the "\\" default).
         fputcsv($handle, self::COLUMNS, escape: '');
@@ -65,19 +66,43 @@ class FamilyCsvExporter
                     $child->residency_status,
                     $child->day_school_name,
                     $child->day_school_year,
-                    $child->allergies,
-                    $child->special_needs,
+                    $includeMedical ? $child->allergies : '',
+                    $includeMedical ? $child->special_needs : '',
                     $child->allocated_dhamma_class,
                     $child->allocated_sinhala_class,
                     $child->yearsAttended(),
                 ];
 
-                fputcsv($handle, $row, escape: '');
+                fputcsv($handle, array_map($this->safeCell(...), $row), escape: '');
                 $rows++;
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * Neutralise spreadsheet formulas: a cell that starts with = @ tab or CR,
+     * or with + or - (unless it is just a number or phone number such as
+     * "+61 400 000 000"), gets a leading single quote.
+     */
+    public static function safeCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '') {
+            return $value;
+        }
+
+        $first = $value[0];
+
+        if (in_array($first, ['=', '@', "\t", "\r"], true)) {
+            return "'".$value;
+        }
+
+        if (($first === '+' || $first === '-') && ! preg_match('/^[+-][\d\s().]+$/', $value)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     /**

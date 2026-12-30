@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\LogSlowRequests;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -13,12 +14,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // OPS-67: log slow requests (web and api).
+        $middleware->append(LogSlowRequests::class);
+
+        // No CSRF token from these senders: browsers POST CSP violation reports,
+        // and Stripe signs its webhook calls (StripeWebhookController checks it).
+        $middleware->validateCsrfTokens(except: ['csp-report', 'stripe/webhook']);
+
         $middleware->web(append: [
             SecurityHeaders::class,
         ]);
-        // Stripe signs its webhook calls (StripeWebhookController checks the
-        // signature), so it can't send a CSRF token.
-        $middleware->validateCsrfTokens(except: ['stripe/webhook']);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

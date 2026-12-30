@@ -7,17 +7,29 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\EnrolmentWizardController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Middleware\EnsureUserIsActive;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+
+// Browsers report Content-Security-Policy violations here (OPS-17): no CSRF
+// (bootstrap/app.php), no session or cookies, throttled per IP.
+Route::post('/csp-report', CspReportController::class)
+    ->withoutMiddleware([PreventRequestForgery::class, StartSession::class, ShareErrorsFromSession::class, AddQueuedCookiesToResponse::class, EncryptCookies::class])
+    ->middleware('throttle:30,1')
+    ->name('csp.report');
 
 // Public
-Route::get('/', [HomeController::class, 'home']);
+Route::get('/', [HomeController::class, 'home'])->name('home');
 Route::get('/guidelines', [HomeController::class, 'guidelines'])->name('guidelines');
 Route::get('/help', [HelpController::class, 'parent'])->name('help');
 Route::get('/registration', [RegistrationController::class, 'showRegistrationForm'])->name('registration.form');

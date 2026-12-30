@@ -13,6 +13,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('DatabaseSeeder creates a known default login and must not run in production.');
+        }
+
         User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
