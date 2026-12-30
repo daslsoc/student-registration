@@ -114,7 +114,7 @@
   @include('partials.site-footer', ['owner' => config('custom.school.name'), 'contactEmail' => config('custom.school.email')])
 
   {{-- Bootstrap's own JS now ships in the Vite bundle (see resources/js/app.js). --}}
-  @if(config('custom.tracking.google_analytics_id'))
+  @if(config('custom.tracking.google_analytics_id') && request()->routeIs(...config('custom.tracking.analytics_routes', [])))
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id={{ config('custom.tracking.google_analytics_id') }}"></script>
   <script>

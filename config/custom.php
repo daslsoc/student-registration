@@ -26,6 +26,10 @@ return [
     ],
     'tracking' => [
         'google_analytics_id' => env('GOOGLE_ANALYTICS_ID'),
+        // Allowlist of route names that may load analytics: public pages whose
+        // URL carries no token and no personal data. Everything else (update
+        // links, enrolment, success, admin, login, passwords) never loads it.
+        'analytics_routes' => ['home', 'guidelines', 'help', 'registration.form', 'registration.retrieve'],
     ],
     // mysqldump binary used by school:start-year for the pre-roll-over SQL backup.
     'mysqldump_path' => env('MYSQLDUMP_PATH', 'mysqldump'),

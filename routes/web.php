@@ -17,7 +17,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 // Public
-Route::get('/', [HomeController::class, 'home']);
+Route::get('/', [HomeController::class, 'home'])->name('home');
 Route::get('/guidelines', [HomeController::class, 'guidelines'])->name('guidelines');
 Route::get('/help', [HelpController::class, 'parent'])->name('help');
 Route::get('/registration', [RegistrationController::class, 'showRegistrationForm'])->name('registration.form');
